@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------ the LaTeX editor
-// What the LaTeX editor adds to app_kit.fileedit's editor (its panel's code, from /_ag/lib/fileedit/), given to it by edAdd:
+// What the LaTeX editor adds to application_layer.app_kit.fileedit's editor (its panel's code, from /_ag/lib/fileedit/), given to it by edAdd:
 // the project's preview in a column beside the file (preview.js: ed.pv), run by Execute (⌘↵); a LaTeX build's problems
 // marked on their lines; "→ PDF" and a double-click in a TeX source, to its place in the PDF; and ⌘B / ⌘I in LaTeX's
 // markup, \textbf{…} and \textit{…}; and the file's text folded away, the preview taking the width. The panel's one entry

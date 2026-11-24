@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
-from app_kit import tex
+from application_layer.app_kit import tex
 from harness_kit.processes import end_group
 
 from . import texlog

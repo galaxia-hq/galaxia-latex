@@ -1,4 +1,4 @@
-# The LaTeX editor: a paper's files edited live, as the Files app edits them (app_kit.fileedit: every page with a file
+# The LaTeX editor: a paper's files edited live, as the Files app edits them (application_layer.app_kit.fileedit: every page with a file
 # open, and the file on disk, one more of its editors -- the lines the user is editing, its conflict zone, asked about),
 # and beside the file its build: the command that builds the paper (latexmk on its main .tex, until another is set),
 # set by the user or an agent, run by either (Execute, ⌘↵), and the PDF it makes -- a source line to its place in the
@@ -113,7 +113,7 @@ description = "No build for the project any more: {key}."
 name = "latex.preview_ran"
 description = "A run, once over: {key, checkout, command, show, by, file, state, code, started, ended}."
 
-# A file, from a link to it (app_kit/links.py): shown at a line, in the LaTeX editor -- a plain file path an agent writes
+# A file, from a link to it (application_layer/app_kit/links.py): shown at a line, in the LaTeX editor -- a plain file path an agent writes
 # opens in the Files app instead (its `paths`).
 [[links]]
 form = "file/<path...>"

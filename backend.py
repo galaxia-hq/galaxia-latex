@@ -1,4 +1,4 @@
-"""The LaTeX editor (app.toml): a paper's files edited live, with the actors (app_kit.fileedit: FileEdit, its panel's
+"""The LaTeX editor (app.toml): a paper's files edited live, with the actors (application_layer.app_kit.fileedit: FileEdit, its panel's
 code and its agents' file tools), and beside them the project's build -- its preview (runs.py): a command run in the
 checkout (latexmk on the main .tex, guessed until one is set), set by the user in the panel or by an agent with its
 tools (or `ag preview`), run by either, and what it makes. Its own panel requests, beside FileEdit's:
@@ -29,9 +29,9 @@ import time
 from typing import Dict, Optional, Tuple
 from urllib.parse import unquote
 
-from app_kit import AppError, Caller, Instance, Response, ToolResult
-from app_kit.fileedit import FileEdit
-from app_kit.fileedit.backend import USER, _body
+from application_layer.app_kit import AppError, Caller, Instance, Response, ToolResult
+from application_layer.app_kit.fileedit import FileEdit
+from application_layer.app_kit.fileedit.backend import USER, _body
 
 from . import runs as R
 
