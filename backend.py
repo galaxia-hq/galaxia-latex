@@ -4,7 +4,8 @@ checkout (latexmk on the main .tex, guessed until one is set), set by the user i
 tools (from the shell too: `ag apps call latex_preview_<...>`), run by either, and what it makes. A process of its
 own: `python -m galaxia_app.run backend:LatexApp`. Its own panel requests, beside FileEdit's:
 
-    preview/about, preview/files/<token>/<rel>, preview/synctex     the project's preview and what it made
+    preview/about, preview/files/<token>/<rel>, preview/synctex     the project's preview and what it made (a file it
+                                                                    made served by Galaxia from disk: Response.file_at)
     overleaf, overleaf/signin, signout, cancel, link, files,        who changed the paper on Overleaf (overleaf.py):
     changes                                                         the user's sign-in, the instance's project, which
                                                                     files each person changed, and a file's lines
@@ -254,18 +255,18 @@ class LatexApp(FileEdit):
             got["output"] = r.text() if r else ""
             got["dropped"] = r.dropped if r else 0
             return Response.json(got)
-        if path.startswith("files/"):
+        if path.startswith("files/"):                 # what a run made: served by Galaxia from disk, in ranges
             token, _, rel = path[len("files/"):].partition("/")
             try:
-                data, kind = self.runs.file(token, unquote(rel))
+                real, kind, checkout = self.runs.located(token, unquote(rel))
             except FileNotFoundError:
                 return Response(404, b"not found")
             except PermissionError as exc:
                 return Response(403, str(exc).encode())
-            headers = {"Content-Type": kind}
+            headers = {}
             if kind.startswith(("text/html", "image/svg+xml", "application/xhtml")):
                 headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals allow-popups"
-            return Response(200, data, headers)
+            return Response.file_at(real, kind, headers=headers, root=checkout)
         if path == "synctex" and method == "POST":
             ask = body_of(body)
             _, checkout = self.place(instance, ask.get("path") or None)

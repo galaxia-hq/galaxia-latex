@@ -439,9 +439,10 @@ class Runs:
         with self.lock:
             return [r for r in self.runs.values() if r.url and r.command and not r.over.is_set()]
 
-    def file(self, token: str, rel: str) -> Tuple[bytes, str]:
-        """A file of the checkout the token names, and its type; FileNotFoundError: none such, PermissionError: not
-        in it, or too large."""
+    def located(self, token: str, rel: str) -> Tuple[str, str, str]:
+        """(its path, its type, the checkout) of a file of the checkout the token names -- served from disk as it is,
+        in the ranges asked for (the backend's Response.file_at): never read whole here. FileNotFoundError: none such;
+        PermissionError: not in it."""
         checkout = self.tokens.get(token)
         if checkout is None:
             raise FileNotFoundError(token)
@@ -450,14 +451,21 @@ class Runs:
             raise PermissionError(rel)
         if not os.path.isfile(p):
             raise FileNotFoundError(rel)
+        with open(p, "rb") as fh:
+            head = fh.read(4096)
+        kind = mimetypes.guess_type(p)[0] or ("text/plain" if _texty(head) else "application/octet-stream")
+        if kind.startswith("text/") or kind in ("application/json", "application/javascript", "image/svg+xml"):
+            kind += "; charset=utf-8"
+        return p, kind, checkout
+
+    def file(self, token: str, rel: str) -> Tuple[bytes, str]:
+        """A file of the checkout the token names, read whole, and its type; FileNotFoundError: none such,
+        PermissionError: not in it, or too large."""
+        p, kind, _ = self.located(token, rel)
         if os.path.getsize(p) > MAX_FILE:
             raise PermissionError(f"{rel} is larger than {MAX_FILE // 1_000_000} MB")
         with open(p, "rb") as fh:
-            body = fh.read()
-        kind = mimetypes.guess_type(p)[0] or ("text/plain" if _texty(body) else "application/octet-stream")
-        if kind.startswith("text/") or kind in ("application/json", "application/javascript", "image/svg+xml"):
-            kind += "; charset=utf-8"
-        return body, kind
+            return fh.read(), kind
 
     def close(self) -> None:
         self.closed.set()
