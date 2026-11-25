@@ -12,10 +12,10 @@ import unittest
 import urllib.request
 from unittest import mock
 
-from latexhome import CHAPTER, LOG, free_port, git, project  # noqa: F401 - (its app folder on the path first)
+from latexhome import CHAPTER, LOG, free_port, git, project  # noqa: F401 - (Galaxia's first)
 
-import runs as R  # noqa: E402
-import texlog as T  # noqa: E402
+from galaxia_latex import runs as R
+from galaxia_latex import texlog as T
 
 
 class RunsBase(unittest.TestCase):

@@ -27,8 +27,8 @@ import urllib.error
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
-import tex
-import texlog
+from . import tex
+from . import texlog
 
 TIMEOUT = 300.0             # seconds a command that is not a server is given
 READY_WAIT = 120.0          # seconds a server's URL is tried for, until it answers

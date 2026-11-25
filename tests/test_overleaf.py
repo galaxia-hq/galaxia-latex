@@ -12,12 +12,9 @@ import time
 import unittest
 import urllib.parse
 
-from latexhome import APP, project
+from latexhome import faked, project
 
-from galaxia_app.testing import FakeGalaxia  # noqa: E402
-
-import backend as B  # noqa: E402
-import overleaf as O  # noqa: E402
+from galaxia_latex import overleaf as O
 
 ME, CO = "a" * 24, "b" * 24
 NOW = time.time()
@@ -200,8 +197,7 @@ class RoutesTest(SiteBase, unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo, _ = project(os.path.realpath(tmp.name))
-        self.fake = FakeGalaxia(B.LatexApp, folder=APP)
-        self.addCleanup(self.fake.close)
+        self.fake, self.latex = faked(self)
         self.inst = self.fake.open(folder=self.repo)
 
     def ask(self, path, body=None, query=None):
@@ -217,11 +213,12 @@ class RoutesTest(SiteBase, unittest.TestCase):
     def test_signed_out_then_a_project_linked_and_a_file_s_lines_credited(self):
         got = self.ok("overleaf")
         self.assertEqual((got["signed_in"], got["project"], got["synced"]), (None, None, None))
-        app = self.fake.app
+        app = self.latex
         app.overleaf._signed_in([{"name": "overleaf_session2", "value": "good"}])
         status, got = self.ask("overleaf/link", {"url": "https://example.com/x"})
         self.assertEqual(status, 400)
-        self.assertIn("isn't an Overleaf project", got["error"])
+        self.assertEqual(got["error"], "invalid")
+        self.assertIn("isn't an Overleaf project", got["message"])
         got = self.ok("overleaf/link", {"url": f"https://www.overleaf.com/project/{'c' * 24}"})
         self.assertEqual((got["project"]["name"], got["project"]["how"]), ("paper", "set"))
         self.assertEqual(self.fake.events("latex.overleaf")[-1]["project"], "c" * 24)   # kept: its event

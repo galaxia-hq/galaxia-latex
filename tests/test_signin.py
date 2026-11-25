@@ -9,9 +9,9 @@ import time
 import unittest
 from unittest import mock
 
-from latexhome import APP  # noqa: F401 - its folder on the path
+import latexhome  # noqa: F401 - Galaxia's first
 
-import signin  # noqa: E402
+from galaxia_latex import signin
 
 
 class _Site(http.server.BaseHTTPRequestHandler):

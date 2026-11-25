@@ -1,8 +1,8 @@
 // What the LaTeX editor's browser tests share: a project to open -- a git repository the test makes, with a script that
 // draws an SVG -- a file opened as an agent's link to it opens it (`ag://latex/file/<path>`, drawn as Chat draws a
 // message and clicked), the app's pane and panel, one started from the menu on a folder with its actor (and closed
-// again), the calls its panel makes over its own connection to Galaxia held or changed by the test (`holdCalls`), and
-// what a preview's PDF viewer says.
+// again), and what a preview's PDF viewer says. The calls its panel makes over its own connection to Galaxia are held or
+// changed with Galaxia's `holdCalls` (./galaxia/test).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -38,7 +38,7 @@ export function project(): { repo: string; plot: string } {
  * null while there is no viewer, or none with its PDF loaded yet. A viewer's frame is there before pdf.js has run in it
  * (no PDFViewerApplication yet), and expect.poll does not call again after a call that throws. */
 export const inPdf = (page: Page, expr: string) => async () => {
-  const viewer = page.frames().find((f) => /\/_ag\/lib\/pdfjs\/web\/viewer\.html/.test(f.url()));
+  const viewer = page.frames().find((f) => /\/_galaxia\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
   if (!viewer) return null;
   return viewer
     .evaluate(`(app => (app && app.pdfDocument ? ${expr} : null))(globalThis.PDFViewerApplication)`)
@@ -137,55 +137,4 @@ export async function endEditor(page: Page, request: APIRequestContext, sid: str
   const discarded = await request.post("/api/discard", { data: { session_id: sid } });
   expect(discarded.ok(), await discarded.text()).toBe(true);
   started.delete(sid);
-}
-
-/** The calls named in `held` its panel makes over its own connection to Galaxia (/_galaxia/ws), answered by the test --
- * each with what its function returns -- the rest passed on to the dashboard; and the answers to those named in
- * `replies` changed by them on their way back. Before the panel opens. -> the calls held, as they come. */
-export async function holdCalls(
-  page: Page,
-  held: Record<string, (args: Record<string, unknown>) => unknown>,
-  replies: Record<string, (value: unknown) => unknown> = {},
-): Promise<{ call: string; args: Record<string, unknown> }[]> {
-  const calls: { call: string; args: Record<string, unknown> }[] = [];
-  await page.routeWebSocket(/\/_galaxia\/ws\?/, (ws) => {
-    const server = ws.connectToServer();
-    const asked = new Map<number, string>(); // a call whose answer is changed: its id -> its name
-    ws.onMessage((raw) => {
-      if (typeof raw === "string") {
-        let m: { id?: number; call?: string; args?: Record<string, unknown> } | null = null;
-        try {
-          m = JSON.parse(raw);
-        } catch {
-          m = null;
-        }
-        if (m && m.call && m.id !== undefined && held[m.call]) {
-          calls.push({ call: m.call, args: m.args || {} });
-          const value = held[m.call](m.args || {});
-          ws.send(JSON.stringify({ reply: m.id, value: value === undefined ? null : value }));
-          return;
-        }
-        if (m && m.call && m.id !== undefined && replies[m.call]) asked.set(m.id, m.call);
-      }
-      server.send(raw);
-    });
-    server.onMessage((raw) => {
-      if (typeof raw === "string" && asked.size) {
-        let m: { reply?: number; value?: unknown; error?: string; bytes?: number } | null = null;
-        try {
-          m = JSON.parse(raw);
-        } catch {
-          m = null;
-        }
-        if (m && m.reply !== undefined && asked.has(m.reply) && !m.error && !m.bytes) {
-          const name = asked.get(m.reply)!;
-          asked.delete(m.reply);
-          ws.send(JSON.stringify({ ...m, value: replies[name](m.value) }));
-          return;
-        }
-      }
-      ws.send(raw);
-    });
-  });
-  return calls;
 }

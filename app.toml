@@ -38,7 +38,7 @@ offered = true
 name = "LaTeX · {folder}"
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:LatexApp"]
+command = ["python", "-m", "galaxia_latex.backend"]
 
 [panel]
 entry = "panel/index.html"

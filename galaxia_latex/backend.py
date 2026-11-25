@@ -1,15 +1,19 @@
 """The LaTeX editor (app.toml): a paper's files edited live, with the actors (galaxia_app.fileedit: FileEdit, its panel's
 code and its agents' file tools), and beside them the project's build -- its preview (runs.py): a command run in the
 checkout (latexmk on the main .tex, guessed until one is set), set by the user in the panel or by an agent with its
-tools (from the shell too: `ag apps call latex_preview_<...>`), run by either, and what it makes. A process of its
-own: `python -m galaxia_app.run backend:LatexApp`. Its own panel requests, beside FileEdit's:
+tools (from the shell too: `ag apps call latex_preview_<...>`), run by either, and what it makes. A plain program, run
+as its manifest says (`python -m galaxia_latex.backend`): `setup(galaxia)` makes its FileEdit and its `Latex` (the
+preview's and Overleaf's state), and registers their tools and routes. Its own panel requests, beside FileEdit's, a
+route each:
 
-    preview/about, preview/files/<token>/<rel>, preview/synctex     the project's preview and what it made (a file it
+    preview/about, preview/files/<token>/<rel...>, preview/synctex  the project's preview and what it made (a file it
                                                                     made served by Galaxia from disk: Response.file_at)
     overleaf, overleaf/signin, signout, cancel, link, files,        who changed the paper on Overleaf (overleaf.py):
     changes                                                         the user's sign-in, the instance's project, which
                                                                     files each person changed, and a file's lines
                                                                     credited to who changed them there
+
+A refusal is the platform's: {error: kind, message} with its status (a preview's, runs.PreviewError, invalid).
 
 The preview's settings are its events, each with the repository it is for (`key`), shared by the gatherer's LaTeX
 editors open:
@@ -35,19 +39,20 @@ The panel hears of each run as it goes (panels.tell): {"run": view}, {"out": {id
 (runs.problems: from its log), which the panel lists and marks on the file's lines; an agent running it is told its
 errors and warnings as `file:line: message` (runs.said_problems)."""
 
+import contextlib
 import functools
 import os
 import re
 import threading
 import time
-from typing import Dict, Optional, Tuple
-from urllib.parse import unquote
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from galaxia_app import Caller, GalaxiaError, Here, Instance, Request, Response, ToolResult, run
-from galaxia_app.fileedit import USER, FileEdit, Refusal, body_of, status_of
+from galaxia_app import (Caller, GalaxiaError, Here, Instance, Invalid, NotFound, Refused, Response, ToolResult,
+                         connect)
+from galaxia_app.fileedit import USER, FileEdit
 
-import overleaf as O
-import runs as R
+from . import overleaf as O
+from . import runs as R
 
 IDLE = 600.0                # seconds a server is kept running with no LaTeX editor open
 TICK = 30.0                 # seconds between looks for such a server
@@ -55,6 +60,49 @@ TAIL = 4000                 # the most characters of a run's output an agent's `
 EVENTS = ("latex.preview_set", "latex.preview_allowed", "latex.preview_cleared")
 TEX = (".tex", ".ltx")       # a LaTeX source, at a folder's top: the folder a paper's (takes_over)
 PREVIEW_TOOLS = ("preview_show", "preview_set", "preview_run", "preview_stop", "preview_clear")
+
+
+def setup(galaxia: Any) -> "Latex":
+    """The LaTeX editor's handlers, registered on `galaxia`: FileEdit's (its files edited live), its preview's tools,
+    its own routes, `takes_over` -> its Latex, which the program closes as it ends."""
+    FileEdit(galaxia, called="LaTeX editor")
+    latex = Latex(galaxia)
+    galaxia.takes_over(takes_over)
+    for t in PREVIEW_TOOLS:
+        galaxia.tools.handle(t, functools.partial(latex.tool, t))
+    _routes(galaxia.requests, latex)
+    return latex
+
+
+def takes_over(instance: Instance) -> int:
+    """An Editor (the app it was made of, with the Files app) on a paper's folder: one with a LaTeX source at its top --
+    more than the Files app wants it (1); any other, not."""
+    try:
+        names = os.listdir(instance.folder or "")
+    except OSError:
+        return 0
+    return 2 if any(n.lower().endswith(TEX) for n in names) else 0
+
+
+@contextlib.contextmanager
+def _refused() -> Iterator[None]:
+    """A preview's refusal (runs.PreviewError) as the platform's: Invalid."""
+    try:
+        yield
+    except R.PreviewError as exc:
+        raise Invalid(str(exc)) from None
+
+
+def _bound(here: Optional[Here]) -> Here:
+    if here is None:
+        raise NotFound("which LaTeX editor? (its gatherer and instance)")
+    return here
+
+
+def _obj(body: Any) -> dict:
+    if not isinstance(body, dict):
+        raise Invalid("a JSON object, please")
+    return body
 
 
 def _said(got: dict, by: str) -> dict:
@@ -65,24 +113,96 @@ def _said(got: dict, by: str) -> dict:
     return got
 
 
-class LatexApp(FileEdit):
-    CALLED = "LaTeX editor"
-    label = "LaTeX Editor"
+def _routes(requests: Any, latex: "Latex") -> None:
+    """Its panel's own requests (module doc), a route each."""
+    get, post = requests.get, requests.post
 
-    def takes_over(self, instance: Instance) -> int:
-        """An Editor (the app it was made of, with the Files app) on a paper's folder: one with a LaTeX source at its
-        top -- more than the Files app wants it (1); any other, not."""
+    # -- the project's preview
+
+    @get("preview/about")
+    def about(here, query):
+        with _refused():
+            got = latex.about(_bound(here), query.get("path") or None)
+        r = latex.runs.latest(got["checkout"])
+        got["output"] = r.text() if r else ""
+        got["dropped"] = r.dropped if r else 0
+        return got
+
+    @get("preview/files/<token>/<rel...>")
+    def made(here, query, token, rel):
+        """What a run made: served by Galaxia from disk, in ranges."""
+        _bound(here)
         try:
-            names = os.listdir(instance.folder or "")
-        except OSError:
-            return 0
-        return 2 if any(n.lower().endswith(TEX) for n in names) else 0
+            real, kind, checkout = latex.runs.located(token, rel)
+        except FileNotFoundError:
+            raise NotFound("not found") from None
+        except PermissionError as exc:
+            raise Refused(str(exc)) from None
+        headers = {}
+        if kind.startswith(("text/html", "image/svg+xml", "application/xhtml")):
+            headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals allow-popups"
+        return Response.file_at(real, kind, headers=headers, root=checkout)
 
-    def start(self, galaxia) -> None:
-        super().start(galaxia)
-        for t in PREVIEW_TOOLS:
-            galaxia.tools.handle(t, functools.partial(self._preview_tool, t))
-        galaxia.takes_over(self.takes_over)
+    @post("preview/synctex")
+    def synctex(here, body):
+        ask = _obj(body)
+        with _refused():
+            _, checkout = latex.place(_bound(here), ask.get("path") or None)
+            return R.synctex(checkout, ask)
+
+    # -- Overleaf (overleaf.py)
+
+    @get("overleaf")
+    def overleaf(here, query):
+        return latex.overleaf_view(_bound(here))
+
+    @post("overleaf/signin")
+    def sign_in(here, body):
+        _bound(here)
+        return {**latex.overleaf.view(), "signing": latex.overleaf.sign_in()}
+
+    @post("overleaf/cancel")
+    def cancel(here, body):
+        _bound(here)
+        latex.overleaf.cancel()
+        return latex.overleaf.view()
+
+    @post("overleaf/signout")
+    def sign_out(here, body):
+        _bound(here)
+        latex.overleaf.sign_out()
+        return latex.overleaf.view()
+
+    @post("overleaf/link")
+    def link(here, body):
+        """The instance's project, named by the user by its link: "" none, back to the folder's own."""
+        here = _bound(here)
+        url = str(_obj(body).get("url") or "").strip()
+        m = re.search(r"([0-9a-f]{24})", url)
+        if url and not m:
+            raise Invalid("that isn't an Overleaf project's link (overleaf.com/project/<id>)")
+        pid = m.group(1) if m else ""
+        name = next((p["name"] for p in latex.projects_or_none() if p["id"] == pid), "") if pid else ""
+        here.events.insert([{"type": "latex.overleaf", "payload": {
+            "project": pid, "name": name, "root": here.instance.folder if pid else "", "by": USER}}])
+        return latex.overleaf_view(here)
+
+    @get("overleaf/files")
+    def files(here, query):
+        return latex.overleaf_files(_bound(here), query)
+
+    @get("overleaf/changes")
+    def changes(here, query):
+        return latex.overleaf_changes(_bound(here), query)
+
+
+class Latex:
+    """What the LaTeX editor keeps beside FileEdit's (module doc): each project's preview, as its events say, and its
+    runs (runs.Runs); the servers none shows, stopped; the user's Overleaf sign-in and its projects' histories."""
+
+    def __init__(self, galaxia: Any):
+        self.galaxia = galaxia
+        self.lock = threading.Lock()
         self.runs = R.Runs(self._told)
         self.rows: Dict[Tuple[str, str], Optional[dict]] = {}   # (gatherer, repository) -> its preview (None: none)
         self.keys: Dict[str, Instance] = {}                      # repository -> the instance last asked of it
@@ -91,59 +211,48 @@ class LatexApp(FileEdit):
         self.overleaf = O.Account(galaxia.data.folder())
         self.history = O.History(self.overleaf)
 
-    def stop(self) -> None:
-        super().stop()
+    def close(self) -> None:
+        """Its runs ended, its watch and an Overleaf sign-in under way stopped: as the program ends."""
         self.closed.set()
         self.runs.close()
         self.overleaf.cancel()
 
-    def request(self, here: Optional[Here], req: Request) -> Response:
-        path = req.path
-        if path == "overleaf" or path.startswith("overleaf/"):
-            try:
-                return Response.json(self._overleaf_request(here, req.method, path[len("overleaf/"):], req.query,
-                                                            req.body))
-            except (Refusal, GalaxiaError) as exc:
-                return Response.json({"error": str(exc)}, status_of(exc))
-        if not path.startswith("preview/"):
-            return super().request(here, req)
-        try:
-            return self._preview_request(here, req.method, path[len("preview/"):], req.query, req.body)
-        except R.PreviewError as exc:
-            return Response.json({"error": str(exc)}, 400)
-        except (Refusal, GalaxiaError) as exc:
-            return Response.json({"error": str(exc)}, status_of(exc))
+    def mine(self, gatherer: str) -> List[Instance]:
+        """The gatherer's LaTeX editors open."""
+        return [Instance.from_dict(i) for i in self.galaxia.instances.list() if i.get("gatherer") == gatherer]
 
-    def _preview_tool(self, tool: str, here: Here, args: dict, caller: Caller) -> ToolResult:
-        instance = here
+    # -- its preview's tools
+
+    def tool(self, tool: str, here: Here, args: dict, caller: Caller) -> ToolResult:
         by = USER if caller.channel is None else caller.channel
         path = str(args.get("path") or "") or (caller.folder if caller.channel else "") or None
         try:
-            if tool == "preview_show":
-                return ToolResult.json(_said(self.about(instance, path), by))
-            if tool == "preview_set":
-                key, _ = self.place(instance, path)
-                command, show = str(args.get("command") or "").strip(), str(args.get("show") or "").strip()
-                if not command and not show:
-                    raise R.PreviewError("a command to run, or what to show, or both")
-                if "\n" in show:
-                    raise R.PreviewError("what to show is one path, or one URL")
-                old = self.row(instance, key)
-                row = {"command": command, "show": show, "set_by": by, "set_at": time.time(),
-                       "allowed": command if by == USER else (old or {}).get("allowed")}
-                self._keep(instance, key, "latex.preview_set", {"command": command, "show": show, "by": by}, row)
-                return ToolResult.json(_said(self.about(instance, path), by))
-            if tool == "preview_clear":
-                key, _ = self.place(instance, path)
-                self._keep(instance, key, "latex.preview_cleared", {}, None)
-                return ToolResult.json(_said(self.about(instance, path), by))
-            if tool == "preview_run":
-                return ToolResult.json(_said(self.run(instance, path, args, by), by))
-            if tool == "preview_stop":
-                _, checkout = self.place(instance, path)
-                self.runs.end(checkout, "stopped")
-                return ToolResult.json(_said(self.about(instance, path), by))
-        except (R.PreviewError, Refusal, GalaxiaError) as exc:
+            with _refused():
+                if tool == "preview_show":
+                    return ToolResult.json(_said(self.about(here, path), by))
+                if tool == "preview_set":
+                    key, _ = self.place(here, path)
+                    command, show = str(args.get("command") or "").strip(), str(args.get("show") or "").strip()
+                    if not command and not show:
+                        raise R.PreviewError("a command to run, or what to show, or both")
+                    if "\n" in show:
+                        raise R.PreviewError("what to show is one path, or one URL")
+                    old = self.row(here, key)
+                    row = {"command": command, "show": show, "set_by": by, "set_at": time.time(),
+                           "allowed": command if by == USER else (old or {}).get("allowed")}
+                    self._keep(here, key, "latex.preview_set", {"command": command, "show": show, "by": by}, row)
+                    return ToolResult.json(_said(self.about(here, path), by))
+                if tool == "preview_clear":
+                    key, _ = self.place(here, path)
+                    self._keep(here, key, "latex.preview_cleared", {}, None)
+                    return ToolResult.json(_said(self.about(here, path), by))
+                if tool == "preview_run":
+                    return ToolResult.json(_said(self.run(here, path, args, by), by))
+                if tool == "preview_stop":
+                    _, checkout = self.place(here, path)
+                    self.runs.end(checkout, "stopped")
+                    return ToolResult.json(_said(self.about(here, path), by))
+        except GalaxiaError as exc:
             return ToolResult.error(str(exc))
         return ToolResult.error(f"{tool}: no such tool")
 
@@ -204,9 +313,9 @@ class LatexApp(FileEdit):
             self.keys[key] = here.instance
         return key, checkout
 
-    def about(self, instance: Here, path: Optional[str]) -> dict:
-        key, checkout = self.place(instance, path)
-        row = self.shown(self.row(instance, key))
+    def about(self, here: Here, path: Optional[str]) -> dict:
+        key, checkout = self.place(here, path)
+        row = self.shown(self.row(here, key))
         p = os.path.realpath(path) if path else None
         file = p if p and os.path.isfile(p) else None
         run = self.runs.latest(checkout)
@@ -215,9 +324,9 @@ class LatexApp(FileEdit):
                 "guess": R.guess(file, checkout, None if file else (p or checkout)) if row is None else None,
                 "run": run.view() if run else None, "token": self.runs.token(checkout)}
 
-    def run(self, instance: Here, path: Optional[str], args: dict, by: str) -> dict:
-        key, checkout = self.place(instance, path)
-        row = self.shown(self.row(instance, key))
+    def run(self, here: Here, path: Optional[str], args: dict, by: str) -> dict:
+        key, checkout = self.place(here, path)
+        row = self.shown(self.row(here, key))
         if row is None:
             raise R.PreviewError(f"no build is set for {key}: set one (latex_preview_set; from the shell, `ag apps "
                                  f"call latex_preview_set`), or in the LaTeX editor")
@@ -229,8 +338,8 @@ class LatexApp(FileEdit):
                                      f"your run runs it too")
             if args.get("ok") != row["command"]:
                 raise R.PreviewError("this command was set by an agent: let it run first")
-            allowed = {**self.row(instance, key), "allowed": row["command"]}
-            self._keep(instance, key, "latex.preview_allowed", {"command": row["command"]}, allowed)
+            allowed = {**self.row(here, key), "allowed": row["command"]}
+            self._keep(here, key, "latex.preview_allowed", {"command": row["command"]}, allowed)
         file = str(args.get("file") or "") or None
         if file is None and path and os.path.isfile(path):
             file = os.path.realpath(path)
@@ -241,142 +350,11 @@ class LatexApp(FileEdit):
             wait = 0.0
         if wait > 0:
             self.runs.wait(r, wait)
-        got = self.about(instance, path)
+        got = self.about(here, path)
         got["run"], got["output"] = r.view(), r.text()[-TAIL:]
         return got
 
-    def _preview_request(self, instance: Optional[Here], method: str, path: str, query: Dict[str, str],
-                         body: bytes) -> Response:
-        if instance is None:
-            return Response.json({"error": "which LaTeX editor? (its gatherer and instance)"}, 404)
-        if path == "about":
-            got = self.about(instance, query.get("path") or None)
-            r = self.runs.latest(got["checkout"])
-            got["output"] = r.text() if r else ""
-            got["dropped"] = r.dropped if r else 0
-            return Response.json(got)
-        if path.startswith("files/"):                 # what a run made: served by Galaxia from disk, in ranges
-            token, _, rel = path[len("files/"):].partition("/")
-            try:
-                real, kind, checkout = self.runs.located(token, unquote(rel))
-            except FileNotFoundError:
-                return Response(404, b"not found")
-            except PermissionError as exc:
-                return Response(403, str(exc).encode())
-            headers = {}
-            if kind.startswith(("text/html", "image/svg+xml", "application/xhtml")):
-                headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms allow-modals allow-popups"
-            return Response.file_at(real, kind, headers=headers, root=checkout)
-        if path == "synctex" and method == "POST":
-            ask = body_of(body)
-            _, checkout = self.place(instance, ask.get("path") or None)
-            return Response.json(R.synctex(checkout, ask))
-        return Response(404, b"not found")
-
     # -- runs, told and kept
-
-    # -- Overleaf (overleaf.py)
-
-    def overleaf_project(self, here: Here) -> Optional[dict]:
-        """The instance's Overleaf project: {id, name, root (its folder here), how ("set": the user named it; "auto":
-        its folder's)} -- None: none (or the user is not signed in, to find it by name). SignedOut, OverleafError."""
-        instance = here.instance
-        got = here.events.read(["latex.overleaf"], limit=200)
-        named = next((e["payload"] for e in reversed(got) if isinstance(e.get("payload"), dict)), None)
-        if named and named.get("project"):
-            return {"id": named["project"], "name": named.get("name") or named["project"],
-                    "root": named.get("root") or instance.folder, "how": "set"}
-        top = O.project_root(instance.folder or "")
-        if top is None or self.overleaf.kept() is None:
-            return None
-        found = self.overleaf.find(top[1])
-        return {"id": found["id"], "name": found["name"], "root": top[0], "how": "auto"} if found else None
-
-    def _overleaf_request(self, here: Optional[Here], method: str, path: str, query: Dict[str, str],
-                          body: bytes) -> dict:
-        if here is None:
-            raise Refusal("which one? (its gatherer and instance)", 404)
-        instance = here.instance
-        b = body_of(body) if method == "POST" else {}
-        if method == "POST" and path == "signin":
-            return {**self.overleaf.view(), "signing": self.overleaf.sign_in()}
-        if method == "POST" and path == "cancel":
-            self.overleaf.cancel()
-            return self.overleaf.view()
-        if method == "POST" and path == "signout":
-            self.overleaf.sign_out()
-            return self.overleaf.view()
-        if method == "POST" and path == "link":
-            url = str(b.get("url") or "").strip()
-            m = re.search(r"([0-9a-f]{24})", url)
-            if url and not m:
-                raise Refusal("that isn't an Overleaf project's link (overleaf.com/project/<id>)")
-            pid = m.group(1) if m else ""
-            name = next((p["name"] for p in self._projects_or_none() if p["id"] == pid), "") if pid else ""
-            here.events.insert([{"type": "latex.overleaf", "payload": {
-                "project": pid, "name": name, "root": instance.folder if pid else "", "by": USER}}])
-        if method == "GET" and path == "changes":
-            return self._overleaf_changes(here, query)
-        if method == "GET" and path == "files":
-            return self._overleaf_files(here, query)
-        if path not in ("", "link"):
-            raise Refusal(f"overleaf/{path}: no such request", 404)
-        got = self.overleaf.view()
-        try:
-            got["project"] = self.overleaf_project(here)
-        except O.SignedOut as exc:
-            got.update(project=None, signed_out=str(exc))
-        except O.OverleafError as exc:
-            got.update(project=None, error=str(exc))
-        top = O.project_root(instance.folder or "")
-        got["synced"] = top[1] if top else None          # the folder is Overleaf's Dropbox copy of a project so named
-        return got
-
-    def _projects_or_none(self) -> list:
-        try:
-            return self.overleaf.projects()
-        except (O.SignedOut, O.OverleafError):
-            return []
-
-    def _overleaf_files(self, instance: Here, query: Dict[str, str]) -> dict:
-        """Who changed which of the project's files on Overleaf since `since` (seconds): overleaf.who_changed's."""
-        try:
-            since = float(query.get("since") or 0)
-            project = self.overleaf_project(instance)
-            if project is None:
-                return {"files": {}, "people": [], "project": None}
-            me = (self.overleaf.kept() or {}).get("user_id", "")
-            return {**O.who_changed(self.history, project["id"], os.path.realpath(project["root"]), me, since),
-                    "project": project}
-        except O.SignedOut as exc:
-            return {"files": {}, "people": [], "signed_out": str(exc)}
-        except (O.OverleafError, ValueError) as exc:
-            return {"files": {}, "people": [], "error": str(exc)}
-
-    def _overleaf_changes(self, here: Here, query: Dict[str, str]) -> dict:
-        """The file's lines changed on Overleaf since `since` (seconds), by others than the user's own Dropbox, credited:
-        overleaf.changes' -- the file as it is here (with what is typed and not saved, if it is open)."""
-        instance = here
-        path, root = query.get("path", ""), query.get("root", "") or here.instance.folder or "/"
-        try:
-            since = float(query.get("since") or 0)
-            project = self.overleaf_project(instance)
-            if project is None:
-                return {"lines": [], "people": [], "project": None}
-            real = os.path.realpath(path)
-            if os.path.commonpath([real, os.path.realpath(project["root"])]) != os.path.realpath(project["root"]):
-                return {"lines": [], "people": [], "project": project}
-            try:
-                text = here.docs.view(path, root)
-            except GalaxiaError:                             # not open live: as on disk
-                with open(real, encoding="utf-8", errors="replace") as fh:
-                    text = fh.read()
-            me = (self.overleaf.kept() or {}).get("user_id", "")
-            return {**O.changes(self.history, project["id"], project["root"], real, text, me, since), "project": project}
-        except O.SignedOut as exc:
-            return {"lines": [], "people": [], "signed_out": str(exc)}
-        except (O.OverleafError, OSError, ValueError) as exc:
-            return {"lines": [], "people": [], "error": str(exc)}
 
     def _told(self, run: "R.Run", name: str, value: dict) -> None:
         with self.lock:
@@ -409,6 +387,86 @@ class LatexApp(FileEdit):
                 elif now - r.unwatched > IDLE:
                     self.runs._kill(r, "stopped")
 
+    # -- Overleaf (overleaf.py)
+
+    def overleaf_project(self, here: Here) -> Optional[dict]:
+        """The instance's Overleaf project: {id, name, root (its folder here), how ("set": the user named it; "auto":
+        its folder's)} -- None: none (or the user is not signed in, to find it by name). SignedOut, OverleafError."""
+        instance = here.instance
+        got = here.events.read(["latex.overleaf"], limit=200)
+        named = next((e["payload"] for e in reversed(got) if isinstance(e.get("payload"), dict)), None)
+        if named and named.get("project"):
+            return {"id": named["project"], "name": named.get("name") or named["project"],
+                    "root": named.get("root") or instance.folder, "how": "set"}
+        top = O.project_root(instance.folder or "")
+        if top is None or self.overleaf.kept() is None:
+            return None
+        found = self.overleaf.find(top[1])
+        return {"id": found["id"], "name": found["name"], "root": top[0], "how": "auto"} if found else None
+
+    def overleaf_view(self, here: Here) -> dict:
+        """The user's sign-in, the instance's project, and the Overleaf project its folder is synced with (by name)."""
+        got = self.overleaf.view()
+        try:
+            got["project"] = self.overleaf_project(here)
+        except O.SignedOut as exc:
+            got.update(project=None, signed_out=str(exc))
+        except O.OverleafError as exc:
+            got.update(project=None, error=str(exc))
+        top = O.project_root(here.instance.folder or "")
+        got["synced"] = top[1] if top else None          # the folder is Overleaf's Dropbox copy of a project so named
+        return got
+
+    def projects_or_none(self) -> list:
+        try:
+            return self.overleaf.projects()
+        except (O.SignedOut, O.OverleafError):
+            return []
+
+    def overleaf_files(self, here: Here, query: Dict[str, str]) -> dict:
+        """Who changed which of the project's files on Overleaf since `since` (seconds): overleaf.who_changed's."""
+        try:
+            since = float(query.get("since") or 0)
+            project = self.overleaf_project(here)
+            if project is None:
+                return {"files": {}, "people": [], "project": None}
+            me = (self.overleaf.kept() or {}).get("user_id", "")
+            return {**O.who_changed(self.history, project["id"], os.path.realpath(project["root"]), me, since),
+                    "project": project}
+        except O.SignedOut as exc:
+            return {"files": {}, "people": [], "signed_out": str(exc)}
+        except (O.OverleafError, ValueError) as exc:
+            return {"files": {}, "people": [], "error": str(exc)}
+
+    def overleaf_changes(self, here: Here, query: Dict[str, str]) -> dict:
+        """The file's lines changed on Overleaf since `since` (seconds), by others than the user's own Dropbox, credited:
+        overleaf.changes' -- the file as it is here (with what is typed and not saved, if it is open)."""
+        path, root = query.get("path", ""), query.get("root", "") or here.instance.folder or "/"
+        try:
+            since = float(query.get("since") or 0)
+            project = self.overleaf_project(here)
+            if project is None:
+                return {"lines": [], "people": [], "project": None}
+            real = os.path.realpath(path)
+            if os.path.commonpath([real, os.path.realpath(project["root"])]) != os.path.realpath(project["root"]):
+                return {"lines": [], "people": [], "project": project}
+            try:
+                text = here.docs.view(path, root)
+            except GalaxiaError:                             # not open live: as on disk
+                with open(real, encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+            me = (self.overleaf.kept() or {}).get("user_id", "")
+            return {**O.changes(self.history, project["id"], project["root"], real, text, me, since), "project": project}
+        except O.SignedOut as exc:
+            return {"lines": [], "people": [], "signed_out": str(exc)}
+        except (O.OverleafError, OSError, ValueError) as exc:
+            return {"lines": [], "people": [], "error": str(exc)}
+
 
 if __name__ == "__main__":
-    run(LatexApp)
+    galaxia = connect()
+    latex = setup(galaxia)
+    try:
+        galaxia.run()
+    finally:
+        latex.close()

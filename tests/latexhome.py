@@ -1,16 +1,28 @@
-"""What the LaTeX editor's tests share: the app's folder (its modules imported from it, as its process imports them),
-a git project to open, and a LaTeX build's log to read. Galaxia's own, and its galaxia_app, imported first: run from
-the app's folder (`python -m unittest discover -s tests`) with Galaxia installed."""
+"""What the LaTeX editor's tests share: the app's folder (its app.toml), its backend against the fake Galaxia (`faked`),
+a git project to open, and a LaTeX build's log to read. Galaxia's own, and its galaxia_app, imported first; its own
+modules by their package's name (galaxia_latex): run from the app's folder (`python -m unittest discover -s tests`)
+with Galaxia installed, or anywhere after `pip install -e .`."""
 import os
 import socket
 import subprocess
-import sys
 
-APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if APP not in sys.path:
-    sys.path.insert(0, APP)
+import application_layer.testing  # noqa: F401 - Galaxia's (and its galaxia_app) first
+from galaxia_app.testing import FakeGalaxia
 
-import application_layer.testing  # noqa: E402,F401 - Galaxia's (and its galaxia_app) first
+from galaxia_latex.backend import setup
+
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # its app.toml: what it may call
+
+
+def faked(test, **kw):
+    """Its backend's setup(galaxia) given a fake Galaxia's object, as its program gives it connect()'s -- the fake closed,
+    then its Latex, as the test ends -> (the fake, its Latex: what setup made)."""
+    made = []
+    fake = FakeGalaxia(lambda galaxia: made.append(setup(galaxia)), folder=APP, **kw)
+    test.addCleanup(made[0].close)
+    test.addCleanup(fake.close)
+    return fake, made[0]
+
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 

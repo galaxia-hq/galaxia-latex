@@ -17,15 +17,14 @@ import unittest
 import urllib.parse
 from unittest import mock
 
-from latexhome import APP, CHAPTER, LOG, free_port, git, project
+from latexhome import APP, CHAPTER, LOG, faked, free_port, git, project
 
-from application_layer.testing import Dashboard, HomeBase, Panel  # noqa: E402
-from galaxia_app import Caller  # noqa: E402
-from galaxia_app.links import FILE_FORM  # noqa: E402
-from galaxia_app.manifest import load  # noqa: E402
-from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase, Panel
+from galaxia_app import Caller
+from galaxia_app.links import FILE_FORM
+from galaxia_app.manifest import load
 
-import backend as B  # noqa: E402
+from galaxia_latex import backend as B
 
 
 class ManifestTest(unittest.TestCase):
@@ -42,7 +41,7 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("latex_preview_set", latex.instructions)              # its own instructions say how it is run,
         self.assertIn("ag apps call latex_preview_", latex.instructions)    # from the shell too
         self.assertNotIn("ag preview", latex.instructions)
-        self.assertEqual(latex.backend.command[-1], "backend:LatexApp")     # a process of its own
+        self.assertEqual(latex.backend.command, ("python", "-m", "galaxia_latex.backend"))   # a program of its own
 
     def test_a_link_opens_a_file_by_its_absolute_path(self):
         m = load(APP)
@@ -60,16 +59,15 @@ class AppBase(unittest.TestCase):
         self.tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.root = os.path.realpath(self.tmp)
         self.repo, self.plot = project(self.root)
-        self.fake = self.new_fake()
+        self.fake, self.latex = self.new_fake()
         self.i = self.fake.open(folder=self.repo)
 
     def new_fake(self, rows=None, instances=None):
-        fake = FakeGalaxia(B.LatexApp, folder=APP)
-        self.addCleanup(fake.close)
+        fake, latex = faked(self)
         if rows is not None:                             # what another Galaxia kept: its events, its instances
             fake.dashboard.rows.extend(rows)
             fake.dashboard.instances.update(instances or {})
-        return fake
+        return fake, latex
 
     def call(self, tool, args, channel=None, fake=None):
         got = (fake or self.fake).tool(self.i, f"preview_{tool}", args, channel)
@@ -149,7 +147,7 @@ class AppTest(AppBase):
         got = [r for r in self.fake.rows if r["type"].startswith("latex.preview_")]
         self.assertEqual([e["type"] for e in got], ["latex.preview_set", "latex.preview_allowed", "latex.preview_ran"])
         self.assertEqual({e["payload"]["key"] for e in got}, {self.repo})
-        again = self.new_fake(self.fake.rows, {self.i.id: self.i})       # its process started again, its events read
+        again, _ = self.new_fake(self.fake.rows, {self.i.id: self.i})    # its process started again, its events read
         row = self.call("show", {"path": self.repo}, fake=again)["preview"]
         self.assertEqual((row["command"], row["set_by"], row["needs_ok"]), ("echo hi", "c1", False))
         self.call("clear", {"path": self.repo}, fake=again)
@@ -159,7 +157,7 @@ class AppTest(AppBase):
         for route, body in (("mode", {"mode": "review"}), ("on_disk", {"on_disk": "never"})):
             r = self.fake.request(self.i, "POST", route, body=json.dumps(body).encode())
             self.assertEqual(r.status, 200, r.body)
-        again = self.new_fake(self.fake.rows, {self.i.id: self.i})
+        again, _ = self.new_fake(self.fake.rows, {self.i.id: self.i})
         self.assertEqual(json.loads(again.request(self.i, "GET", "mode").body)["mode"], "review")
         self.assertEqual(json.loads(again.request(self.i, "GET", "on_disk").body)["on_disk"], "never")
 
@@ -180,7 +178,7 @@ class AppTest(AppBase):
         self.assertIn("told", "".join(m["out"]["text"] for m in heard if "out" in m))
         self.fake.panels[self.i.id] = 0                                  # no panel of it open any more
         port = free_port()
-        app = self.fake.app
+        app = self.latex
         self.call("set", {"path": self.repo, "command": f"exec python3 -m http.server {port} --bind 127.0.0.1",
                           "show": f"http://127.0.0.1:{port}/"})
         with mock.patch.object(B, "IDLE", 0.3), mock.patch.object(B, "TICK", 0.1):
@@ -208,11 +206,13 @@ class ServedBase(HomeBase):
         self.inst = self.d.open("latex", "g", self.repo)
         self.origin = self.d.origin("latex")
 
-    def at_app(self, path, method="GET", body=None, own=True):
-        """(status, headers, bytes) of a request to its own origin, as its panel makes it (`own`: from its origin)."""
+    def at_app(self, path, method="GET", body=None, own=True, panel=None):
+        """(status, headers, bytes) of a request to its own origin, as its panel makes it (`own`: from its origin;
+        `panel`: a Panel, the request naming it, as the panel kit's galaxia.request does)."""
         port = int(self.origin.rsplit(":", 1)[1])
         status, got, headers = self.d.ask(method, path, body, port,
-                                          {"Origin": self.origin} if own and method != "GET" else {})
+                                          {**({"Origin": self.origin} if own and method != "GET" else {}),
+                                           **(panel.headers if panel is not None else {})})
         raw = got if isinstance(got, (bytes, bytearray)) else json.dumps(got).encode()
         return status, headers, raw
 
@@ -250,20 +250,26 @@ class ServedTest(ServedBase):
             return next(v for k, v in headers.items() if k.lower() == "content-type").split(";")[0]
         status, _, raw = self.at_app("/")
         self.assertEqual(status, 200)
-        for script in (b'src="/_ag/galaxia.js"', b'<script type="module" src="latex.js">'):   # its module, after the kit
-            self.assertIn(script, raw)
+        for script in (b'src="/_galaxia/galaxia.js"', b'<script type="module" src="latex.js">'):   # its module, after
+            self.assertIn(script, raw)                                                            # the kit
+        self.assertNotIn(b"/_ag/", raw)                                   # nothing of the dashboard's old paths
+        for lib, says in (("marked.min.js", b"marked"), ("purify.min.js", b"DOMPurify")):   # its own: a preview's Markdown
+            self.assertIn(f'src="vendor/{lib}"'.encode(), raw)
+            status, _, got = self.at_app(f"/vendor/{lib}")
+            self.assertEqual(status, 200)
+            self.assertIn(says, got)
         status, headers, raw = self.at_app("/latex.js")                  # which imports its own and fileedit's
         self.assertEqual(status, 200)
         self.assertIn(kind(headers), ("text/javascript", "application/javascript"))   # a module: run only if JavaScript
-        for module in (b'"./preview.js"', b'"/_ag/lib/fileedit/editor.js"', b'"/_ag/lib/fileedit/start.js"'):
+        for module in (b'"./preview.js"', b'"/_galaxia/fileedit/editor.js"', b'"/_galaxia/fileedit/start.js"'):
             self.assertIn(module, raw)
         self.assertEqual(self.at_app("/preview.js")[0], 200)
         for lib in ("page.js", "editor.js", "start.js", "editor.css"):  # galaxia_app.fileedit's, served on its origin
-            status, headers, _ = self.at_app(f"/_ag/lib/fileedit/{lib}")
+            status, headers, _ = self.at_app(f"/_galaxia/fileedit/{lib}")
             self.assertEqual(status, 200)
             if lib.endswith(".js"):
                 self.assertEqual(kind(headers), "text/javascript")
-        status, _, raw = self.at_app("/_ag/lib/fileedit/vendor/editor.js")
+        status, _, raw = self.at_app("/_galaxia/fileedit/vendor/editor.js")
         self.assertEqual(status, 200)
         self.assertIn(b"agEditor", raw)
         self.assertIn(b"hlLines", raw)                                    # the dashboard's highlighter, in its bundle
@@ -317,8 +323,8 @@ class EditToolsTest(ServedBase):
         self.h.insert = kept
         self.q = f"gatherer=g&instance={self.inst.id}"
 
-    def post(self, path, body):
-        status, _, raw = self.at_app(f"/api/{path}?{self.q}", "POST", body)
+    def post(self, path, body, panel=None):
+        status, _, raw = self.at_app(f"/api/{path}?{self.q}", "POST", body, panel=panel)
         got = json.loads(raw)
         self.assertEqual(status, 200, got)
         return got
@@ -334,7 +340,7 @@ class EditToolsTest(ServedBase):
         self.addCleanup(panel.close)
         stream = panel.call("docs.open", {"path": self.plot, "root": self.repo, "client": 1, "hold": "zone"})["stream"]
         panel.item(stream, "init")
-        self.post("edit/opened", {"page": "p1", "path": self.plot, "root": self.repo})
+        self.post("edit/opened", {"path": self.plot, "root": self.repo}, panel=panel)   # the panel its request names
         return panel
 
     def test_a_file_no_editor_has_open_is_read_and_written_on_disk(self):

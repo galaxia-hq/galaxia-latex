@@ -8,14 +8,13 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appFrame, closePanel, expect, modKey, test } from "./galaxia/test";
+import { appFrame, closePanel, expect, holdCalls, modKey, test } from "./galaxia/test";
 import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./galaxia/home";
 import {
   claudeRuns,
   editorPane,
   editorPanel,
   endEditor,
-  holdCalls,
   inPdf,
   openFile,
   project,
@@ -244,7 +243,7 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
   await panel.locator("button.ed-exec").click();
   await panel.getByRole("button", { name: "Save and run" }).click();
   await expect(panel.locator(".pv-st")).toContainText("Done", { timeout: 60_000 });
-  const pdf = () => page.frames().find((f) => /\/_ag\/lib\/pdfjs\/web\/viewer\.html/.test(f.url()));
+  const pdf = () => page.frames().find((f) => /\/_galaxia\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
   const place = inPdf(page, "[app.page, app.pdfViewer.currentScaleValue]");
   await expect.poll(inPdf(page, "app.pagesCount")).toBe(5);
   await pdf()!.evaluate("PDFViewerApplication.pdfViewer.currentScaleValue = '1.5'; PDFViewerApplication.page = 3");
@@ -371,7 +370,7 @@ test("Execute opens the project's preview beside the file on its form, a guess i
   await panel.getByRole("button", { name: "Edit", exact: true }).click();
   await panel.locator(".pv-form input[name=show]").fill("out.svg");
   await panel.getByRole("button", { name: "Save and run" }).click();
-  await expect(panel.locator(".pv-result img")).toHaveAttribute("src", /\/api\/preview\/files\/[0-9a-f]+\/out\.svg\?/);
+  await expect(panel.locator(".pv-result img")).toHaveAttribute("src", /^\/api\/w\/[^/]+\/[0-9a-f]{16}\/preview\/files\/[0-9a-f]+\/out\.svg\?/);
   await expect.poll(() => panel.locator(".pv-result img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(40);
   // Ctrl+Enter (⌘↵ on a Mac) in the file: Execute again; the preview's × hides it, Execute shows it again
   await panel.locator(".pv-edge").hover(); // over a result, its head is tucked away above it until the pointer comes
@@ -411,7 +410,7 @@ test("a LaTeX build shows in pdf.js, a source line to its place in the PDF and a
   await expect(panel.locator(".pv-form input[name=command]")).toHaveValue(/^latexmk -pdf -synctex=1 /);
   await panel.getByRole("button", { name: "Save and run" }).click();
   await expect(panel.locator(".pv-st")).toContainText("Done", { timeout: 60_000 });
-  const pdf = () => page.frames().find((f) => /\/_ag\/lib\/pdfjs\/web\/viewer\.html/.test(f.url()));
+  const pdf = () => page.frames().find((f) => /\/_galaxia\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
   type Viewer = { PDFViewerApplication: { pagesCount: number; page: number } };
   await expect.poll(inPdf(page, "app.pagesCount")).toBe(2);
   await panel.locator(".cm-line").nth(4).click(); // "Second page", line 5: "→ PDF" shows its page

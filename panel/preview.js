@@ -6,8 +6,8 @@
 // edShowFile). Hidden until it is first run, or opened by its button; its × hides it again. A LaTeX build's errors,
 // warnings and bad boxes (its log's, read by the backend: runs.problems) are listed under Problems, each opening its
 // file at its line, and marked on those lines in the LaTeX editor (edProblems).
-import { el, forEditor, galaxia, instanceId, shownTheme } from "/_ag/lib/fileedit/page.js";
-import { ed, edShowFile } from "/_ag/lib/fileedit/editor.js";
+import { atEditor, el, galaxia, instanceId, shownTheme } from "/_galaxia/fileedit/page.js";
+import { ed, edPdfViewer, edShowFile } from "/_galaxia/fileedit/editor.js";
 import { edExecute, edPreviewShown, edProblems, pvPath } from "./latex.js";
 
 let pvApi = null;
@@ -85,17 +85,13 @@ function pvMake(g, root) {
     .map((l) => l.includes("\r") ? l.split("\r").filter(Boolean).pop() || "" : l).join("\n");
   const json = (r) => { const t = (r.content || []).map((c) => c.text || "").join(""); if (r.isError) throw new Error(t); return JSON.parse(t); };
   const call = async (tool, args) => json(await g.tools.call(`preview_${tool}`, args || {}));
-  async function api(path, init) {
-    const r = await fetch(forEditor(`/api/preview/${path}`), { cache: "no-store", ...(init || {}) });
-    const got = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(got.error || `${r.status}`);
-    return got;
-  }
+  // its backend's preview/<path>, through the panel kit: its JSON answer; refused, an Error with the backend's words
+  const api = (path, body, query) => g.request(`preview/${path}`, body, { query });
 
   // ---- what it is, and its runs as they go
   async function load() {
     try {
-      const a = await api(`about${pv.path ? `?path=${encodeURIComponent(pv.path)}` : ""}`);
+      const a = await api("about", undefined, pv.path ? { path: pv.path } : {});
       const moved = !pv.about || pv.about.checkout !== a.checkout;
       pv.about = a; pv.err = "";
       if (moved || !pv.run || (a.run && a.run.id !== pv.run.id)) {
@@ -198,8 +194,8 @@ function pvMake(g, root) {
     const a = pv.about, s = r && r.shows;
     if (!s) return null;
     if (s.url) return s.url;
-    const q = new URLSearchParams({ gatherer: g.instance.group, instance: g.instance.id, v: String(s.mtime || 0) });
-    const url = s.path && s.exists && a ? `/api/preview/files/${a.token}/${s.rel.split("/").map(encodeURIComponent).join("/")}?${q}` : null;
+    const at = s.path && s.exists && a ? `preview/files/${a.token}/${s.rel.split("/").map(encodeURIComponent).join("/")}` : null;
+    const url = at ? `${atEditor(at)}?v=${encodeURIComponent(String(s.mtime || 0))}` : null;   // (one the page loads itself)
     if (r.state === "running" && pv.held !== null && !(pv.held && pv.held.rel !== s.rel)) return pv.held && pv.held.url;
     pv.held = url ? { rel: s.rel, url } : (r.state === "running" ? false : null);
     return url;
@@ -447,9 +443,9 @@ function pvMake(g, root) {
     return open ? [row, el("pre", { class: "pv-pr-log", text: p.log.join("\n") })] : [row];
   }
 
-  // ---- a PDF, in pdf.js's viewer (the dashboard's copy, /_ag/lib/pdfjs): one viewer kept from run to run, each new
-  // build opened where the user was; in the dashboard's colours; its own scripts not run; its sidebar closed on load.
-  const viewer = (url) => `/_ag/lib/pdfjs/web/viewer.html?file=${encodeURIComponent(url)}`;
+  // ---- a PDF, in pdf.js's viewer (the LaTeX editor's, fileedit's: edPdfViewer): one viewer kept from run to run, each
+  // new build opened where the user was; in the dashboard's colours; its own scripts not run; its sidebar closed on load.
+  const viewer = edPdfViewer;
   // `rel`: the PDF's path in the project -- shown first in this panel, it opens where it was left, if it was this PDF:
   // the viewer's own open parameters (#page=3&zoom=150,40,700), which it takes over its history of this very build.
   function pdf(box, url, rel) {
@@ -518,8 +514,7 @@ function pvMake(g, root) {
     if (!s || !s.rel) return null;
     let said;
     try {
-      const got = await api("synctex", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(pv.path ? { path: pv.path } : {}), pdf: s.rel, ...askFor }) });
+      const got = await api("synctex", { ...(pv.path ? { path: pv.path } : {}), pdf: s.rel, ...askFor });
       if (got.ok) return got;
       const asks = /synctex/i.test((pv.about.preview && pv.about.preview.command) || "");
       said = { "no-synctex": asks ? "This PDF has no SyncTeX data yet because latexmk had nothing to rebuild. Change the source or delete the PDF, then run again."

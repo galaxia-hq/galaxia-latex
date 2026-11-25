@@ -26,7 +26,7 @@ import urllib.parse
 import urllib.request
 from typing import Dict, List, Optional, Tuple
 
-import signin
+from . import signin
 
 SITE = "https://www.overleaf.com"
 COOKIE = "overleaf_session2"

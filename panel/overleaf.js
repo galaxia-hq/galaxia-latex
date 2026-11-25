@@ -12,10 +12,10 @@
 // sign in (or again, once it lapsed), sign out, the project (the folder's own, or one linked by its link). Who changed
 // which file, and the open file's lines, are asked for every OL_EVERY ms while a project is known, and at once when the
 // Changes window is picked again.
-import { ago, el, galaxia, get, HUE_MAIN, paneNote, post } from "/_ag/lib/fileedit/page.js";
-import { ed, edHead, edRel, edShowFile, edUnder } from "/_ag/lib/fileedit/editor.js";
-import { edTree } from "/_ag/lib/fileedit/editor-tree.js";
-import { edSince, edWindowSaid } from "/_ag/lib/fileedit/recent.js";
+import { ago, el, galaxia, get, HUE_MAIN, paneNote, post } from "/_galaxia/fileedit/page.js";
+import { ed, edHead, edRel, edShowFile, edUnder } from "/_galaxia/fileedit/editor.js";
+import { edTree } from "/_galaxia/fileedit/editor-tree.js";
+import { edSince, edWindowSaid } from "/_galaxia/fileedit/recent.js";
 
 const OL_EVERY = 5000;           // ms between asks for the file open's lines, while it is open
 const OL_SIGNING_EVERY = 1500;   // ms between looks at the sign-in, while its window is open
@@ -38,7 +38,7 @@ const olNames = (who) => who.map((p) => p.name).join(" and ");
 // What the backend says of the sign-in and the project (GET overleaf): asked as the panel starts, after each change from
 // the menu, and while a sign-in's window is open.
 async function olLoad() {
-  try { ed.ol.view = await get("/api/overleaf"); ed.ol.err = ""; }
+  try { ed.ol.view = await get("overleaf"); ed.ol.err = ""; }
   catch (e) { ed.ol.err = e.message; }
   const v = ed.ol.view;
   clearTimeout(ed.ol.signing);
@@ -52,7 +52,7 @@ async function olFiles() {
   const v = ed.ol.view, turn = ++ed.ol.askedFiles;
   let got = { files: {}, people: [] };
   if (v && v.project) {
-    try { got = await get(`/api/overleaf/files?${new URLSearchParams({ since: String(edSince()) })}`); }
+    try { got = await get("overleaf/files", { since: String(edSince()) }); }
     catch (e) { ed.ol.err = e.message; return; }
   }
   if (turn !== ed.ol.askedFiles) return;
@@ -69,7 +69,7 @@ async function olAsk(force = false) {
   if (!force && document.hidden) return;
   const turn = ++ed.ol.asked;
   try {
-    const got = await get(`/api/overleaf/changes?${new URLSearchParams({ path: s.path, root: s.root, since: String(edSince()) })}`);
+    const got = await get("overleaf/changes", { path: s.path, root: s.root, since: String(edSince()) });
     if (ed.s !== s || turn !== ed.ol.asked) return;
     if (got.signed_out) { ed.ol.view = { ...v, signed_in: null, project: null, signed_out: got.signed_out }; ed.ol.lines = []; ed.ol.people = []; }
     else { ed.ol.lines = got.lines || []; ed.ol.people = got.people || []; }
@@ -282,7 +282,7 @@ function olClosePop() {
   p.off(); p.box.remove();
 }
 async function olDo(path, body = {}) {
-  try { ed.ol.view = await post(`/api/overleaf/${path}`, body); ed.ol.err = ""; }
+  try { ed.ol.view = await post(`overleaf/${path}`, body); ed.ol.err = ""; }
   catch (e) { ed.ol.err = e.message; }
   if (ed.s && ed.s.ol) ed.s.ol.sig = "";
   await olLoad();
