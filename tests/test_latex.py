@@ -20,7 +20,6 @@ from unittest import mock
 from latexhome import APP, CHAPTER, LOG, faked, free_port, git, project
 
 from application_layer.testing import Dashboard, HomeBase, Panel
-from galaxia_app import Caller
 from galaxia_app.links import FILE_FORM
 from galaxia_app.manifest import load
 
@@ -202,7 +201,6 @@ class ServedBase(HomeBase):
         self.root = os.path.realpath(self.tmp.name)
         self.repo, self.plot = project(self.root)
         self.d = Dashboard(apps=[APP]).within(self)
-        self.h = self.d.host
         self.inst = self.d.open("latex", "g", self.repo)
         self.origin = self.d.origin("latex")
 
@@ -220,8 +218,12 @@ class ServedBase(HomeBase):
         """Its tool `name` as the gateway calls it for its agent `actor` (one in its task, its folder the project's):
         its text, "error: " first if it is one."""
         short = name[len("latex_"):] if name.startswith("latex_") else name
-        got = self.h.call("latex", inst or self.inst, short, args, Caller(channel=actor, gatherer="g", folder=self.repo))
-        return ("error: " if got.is_error else "") + "".join(c.get("text", "") for c in got.content)
+        got = self.d.tool("latex", inst or self.inst, short, args, caller=actor, folder=self.repo)
+        return ("error: " if got.get("isError") else "") + "".join(c.get("text", "") for c in got["content"])
+
+    def user(self, tool, args):
+        """Its tool `tool`, called by the user (from its panel), as its preview's buttons call it."""
+        return self.d.tool("latex", self.inst, tool, args, caller=None)
 
 
 class ServedTest(ServedBase):
@@ -229,9 +231,8 @@ class ServedTest(ServedBase):
 
     def test_its_panel_s_routes_on_its_own_origin(self):
         q = f"gatherer=g&instance={self.inst.id}"
-        self.h.call("latex", self.inst, "preview_set", {"path": self.repo, "command": "python3 {file}", "show": "out.svg"},
-                    Caller(gatherer="g"))
-        self.h.call("latex", self.inst, "preview_run", {"path": self.plot, "file": self.plot, "wait": 20}, Caller(gatherer="g"))
+        self.user("preview_set", {"path": self.repo, "command": "python3 {file}", "show": "out.svg"})
+        self.user("preview_run", {"path": self.plot, "file": self.plot, "wait": 20})
         status, _, raw = self.at_app(f"/api/preview/about?path={urllib.parse.quote(self.plot)}&{q}")
         about = json.loads(raw)
         self.assertEqual((status, about["run"]["state"]), (200, "done"))
@@ -285,8 +286,8 @@ class ServedTest(ServedBase):
         self.assertTrue(got["preview"]["needs_ok"])                       # the user has not let it run yet
         said = self.tool("latex_preview_run", {"path": self.repo, "file": self.plot})
         self.assertIn("the user has not let this command run yet", said)
-        self.h.call("latex", self.inst, "preview_run", {"path": self.repo, "ok": "python3 {file}", "file": self.plot,
-                                                          "wait": 20}, Caller(gatherer="g"))   # the user lets it run
+        self.user("preview_run", {"path": self.repo, "ok": "python3 {file}", "file": self.plot,
+                                  "wait": 20})                                              # the user lets it run
         got = json.loads(self.tool("latex_preview_run", {"path": self.repo, "file": self.plot, "wait": 20}))
         self.assertEqual(got["run"]["state"], "done")
         self.assertEqual(got["run"]["shows"]["path"], os.path.join(self.repo, "out.svg"))
@@ -294,9 +295,8 @@ class ServedTest(ServedBase):
         self.assertIsNone(json.loads(self.tool("latex_preview_clear", {"path": self.repo}))["preview"])
         with open(os.path.join(self.repo, "fixture.log"), "w") as fh:
             fh.write(LOG)
-        self.h.call("latex", self.inst, "preview_set", {"path": self.repo, "show": "main.pdf",
-                                                          "command": "cp fixture.log main.log && touch main.pdf && exit 1"},
-                    Caller(gatherer="g"))
+        self.user("preview_set", {"path": self.repo, "show": "main.pdf",
+                                  "command": "cp fixture.log main.log && touch main.pdf && exit 1"})
         problems = json.loads(self.tool("latex_preview_run", {"path": self.repo, "wait": 20}))["run"]["problems"]
         self.assertEqual((problems["log"], problems["errors"], problems["warnings"], problems["bad_boxes"]),
                          ("main.log", 3, 4, 1))
@@ -312,14 +312,23 @@ class EditToolsTest(ServedBase):
     def setUp(self):
         super().setUp()
         self.d.in_task(self.inst, "c1")
-        self.told = []
-        insert = self.h.insert
-
-        def kept(name, instance, events, channel=None):
-            self.told += [(e, channel) for e in events if e.get("type") == "context_stream"]
-            return insert(name, instance, events, channel)
-        self.h.insert = kept
+        self.panel = None
         self.q = f"gatherer=g&instance={self.inst.id}"
+
+    @property
+    def told(self):
+        """What it told its agent c1 (context_stream events in c1's channel), as (event, channel), oldest first -- not
+        Galaxia's own word to c1 on what it may use (its stream "Apps")."""
+        return [(e, "c1") for e in self.d.events("latex", self.inst, ["context_stream"], channel="c1")
+                if e["payload"].get("stream") != "Apps"]
+
+    def state(self):
+        """The open file's state as its streams send it (docs.state), asked over its panel's connection."""
+        return self.panel.call("docs.state", {"path": self.plot, "root": self.repo})["value"]
+
+    def view(self):
+        """The open file's text (docs.view), asked over its panel's connection."""
+        return self.panel.call("docs.view", {"path": self.plot, "root": self.repo})["value"]
 
     def post(self, path, body, panel=None):
         status, _, raw = self.at_app(f"/api/{path}?{self.q}", "POST", body, panel=panel)
@@ -339,6 +348,7 @@ class EditToolsTest(ServedBase):
         stream = panel.call("docs.open", {"path": self.plot, "root": self.repo, "client": 1, "hold": "zone"})["stream"]
         panel.item(stream, "init")
         self.post("edit/opened", {"path": self.plot, "root": self.repo}, panel=panel)   # the panel its request names
+        self.panel = panel
         return panel
 
     def test_a_file_no_editor_has_open_is_read_and_written_on_disk(self):
@@ -350,16 +360,16 @@ class EditToolsTest(ServedBase):
         self.assertEqual(self.tool("latex_read", {"path": new}), "     1\tone\n     2\tthree")
         self.assertIn("is in", self.tool("latex_edit", {"path": self.plot, "old_string": "'", "new_string": '"'}))   # twice
         self.assertIn("not in", self.tool("latex_edit", {"path": new, "old_string": "nine", "new_string": "ten"}))
-        self.assertIsNone(self.h.guard("g", "c1", new))                   # its own tools may change it
+        self.assertIsNone(self.d.guard("g", "c1", new))                   # its own tools may change it
 
     def test_live_its_edit_lands_in_the_open_file_and_on_disk_and_its_own_edit_tool_is_pointed_there(self):
         self.opened()
-        self.assertIn("latex_edit", self.h.guard("g", "c1", self.plot))
+        self.assertIn("latex_edit", self.d.guard("g", "c1", self.plot))
         said = self.tool("latex_edit", {"path": self.plot, "old_string": "print('drawing'", "new_string": "print('drew'"})
         self.assertIn("shows as it lands", said)
         self.assertIn("print('drew'", self.disk())
         self.assertIn("Open in the user's LaTeX editor (Live)", self.tool("latex_read", {"path": self.plot}))
-        self.assertIsNone(self.h.guard("g", "c2", self.plot))             # an actor not attached: its own tools
+        self.assertIsNone(self.d.guard("g", "c2", self.plot))             # an actor not attached: its own tools
 
     def test_review_its_edit_is_a_proposal_and_it_is_told_what_the_user_chose(self):
         self.opened()
@@ -375,26 +385,25 @@ class EditToolsTest(ServedBase):
         self.assertIn("Do not wait for the user: carry on with your task", said)   # proposed, and on it goes
         self.assertEqual(self.disk(), was)                                # until the user accepts
         self.assertIn("import os, sys", self.tool("latex_read", {"path": self.plot}))   # its own, in
-        self.assertIn("Review", self.h.guard("g", "c1", self.plot))
+        self.assertIn("Review", self.d.guard("g", "c1", self.plot))
         state = self.post("edit/settle_all", {"path": self.plot, "root": self.repo, "take": "theirs", "channel": "c1"})
         self.assertFalse(state["conflicts"])
         self.assertTrue(self.disk().startswith("import os, sys\n"))
         self.assertIn("The user accepted the change you proposed", self.told[-1][0]["payload"]["text"])
         self.tool("latex_edit", {"path": self.plot, "old_string": "import os, sys", "new_string": "import sys"})
-        (c,) = [c for c in self.h.docs.state(self.plot, self.repo)["conflicts"]]
+        (c,) = [c for c in self.state()["conflicts"]]
         self.post("edit/settle", {"path": self.plot, "root": self.repo, "conflict": c["id"], "take": "mine"})
         self.assertTrue(self.disk().startswith("import os, sys\n"))
         self.assertIn("rejected", self.told[-1][0]["payload"]["text"])
         status, _, raw = self.at_app(f"/api/mode?{self.q}")
         self.assertEqual(json.loads(raw)["mode"], "review")                # kept: its event (read back: AppTest)
-        self.h.flush()
-        self.assertEqual([e["payload"]["mode"] for e in self.h.read("latex", self.inst, ["latex.mode"])],
+        self.assertEqual([e["payload"]["mode"] for e in self.d.events("latex", self.inst, ["latex.mode"])],
                          ["handsoff", "review"])
 
     def test_hands_off_it_is_refused_and_a_write_around_it_is_merged_in(self):
         self.opened()
         self.post("mode", {"mode": "handsoff"})
-        self.assertIn("ask the user first", self.h.guard("g", "c1", self.plot))
+        self.assertIn("ask the user first", self.d.guard("g", "c1", self.plot))
         self.assertIn("Ask them first", self.tool("latex_edit", {"path": self.plot, "old_string": "import sys",
                                                                   "new_string": "import os"}))
         self.around("# appended\n")
@@ -411,42 +420,44 @@ class EditToolsTest(ServedBase):
         self.assertEqual(self.post("on_disk", {"on_disk": "ask"})["on_disk"], "ask")
         # its panels told (ui.on_message), each holding its files so -- as its panel does on the message
         panel.call("docs.hold", {"path": self.plot, "root": self.repo, "how": "ask"})
-        self.assertTrue(self.h.docs.state(self.plot, self.repo)["asking"])
+        self.assertTrue(self.state()["asking"])
         with open(self.plot, "a") as fh:            # a shell's write, around the tools -- Live, the mode
             fh.write("# appended\n")
         deadline = time.time() + 10
-        while time.time() < deadline and not self.h.docs.state(self.plot, self.repo)["conflicts"]:
+        while time.time() < deadline and not self.state()["conflicts"]:
             time.sleep(0.05)
-        (c,) = self.h.docs.state(self.plot, self.repo)["conflicts"]
+        (c,) = self.state()["conflicts"]
         self.assertEqual((c["asked"], c["theirs"]), (True, "# appended\n"))
         self.post("edit/settle", {"path": self.plot, "root": self.repo, "conflict": c["id"], "take": "mine"})
         self.assertNotIn("# appended", self.disk())                      # put back
         self.post("on_disk", {"on_disk": "never"})
         panel.call("docs.hold", {"path": self.plot, "root": self.repo, "how": "never"})
-        self.assertEqual(self.h.docs.state(self.plot, self.repo)["hold"], "never")
-        self.h.flush()
-        self.assertEqual([e["payload"]["on_disk"] for e in self.h.read("latex", self.inst, ["latex.on_disk"])],
+        self.assertEqual(self.state()["hold"], "never")
+        self.assertEqual([e["payload"]["on_disk"] for e in self.d.events("latex", self.inst, ["latex.on_disk"])],
                          ["ask", "never"])                               # kept: its events
         self.assertEqual(self.at_app(f"/api/on_disk?{self.q}", "POST", {"on_disk": "sometimes"})[0], 400)
 
     def around(self, line):
         """A write to the file around the tools (a shell's, a sync's): merged into the open file, not asked about."""
-        self.assertFalse(self.h.docs.state(self.plot, self.repo)["asking"])
+        self.assertFalse(self.state()["asking"])
         with open(self.plot, "a") as fh:
             fh.write(line)
         deadline = time.time() + 10
-        while time.time() < deadline and not self.h.docs.view(self.plot, self.repo).endswith(line):
+        while time.time() < deadline and not self.view().endswith(line):
             time.sleep(0.05)
-        self.assertTrue(self.h.docs.view(self.plot, self.repo).endswith(line))
-        self.assertFalse(self.h.docs.state(self.plot, self.repo)["conflicts"])
+        self.assertTrue(self.view().endswith(line))
+        self.assertFalse(self.state()["conflicts"])
         self.assertTrue(self.disk().endswith(line))
 
     def test_open_shows_the_file_in_its_panel(self):
         self.assertIn("not open now", self.tool("latex_open", {"path": self.plot, "line": 2}))
-        with mock.patch.object(self.h, "panels_of", return_value=1), \
-                mock.patch.object(self.h, "tell", return_value=None) as tell:
+        with Panel(self.d, "latex", self.inst) as panel:                       # a panel open: what it is told
+            told = panel.call("ui.on_message")["stream"]
             self.assertIn("Shown", self.tool("latex_open", {"path": self.plot, "line": 2}))
-        self.assertEqual(tell.call_args[0][1], {"show": {"path": self.plot, "line": 2}})
+            got = panel.item(told)
+            while "show" not in got:
+                got = panel.item(told)
+        self.assertEqual(got, {"show": {"path": self.plot, "line": 2}})
 
 
 if __name__ == "__main__":
