@@ -1,4 +1,4 @@
-// The keys in a file's text (application_layer/app_kit/fileedit/panel/editor.js, edMarkupKeys; LaTeX's, ag_apps/latex/panel/latex.js), in
+// The keys in a file's text (application_layer/app_kit/fileedit/panel/editor.js, edMarkupKeys; LaTeX's, panel/latex.js), in
 // the LaTeX editor: ⌘B and ⌘I, bold and italic in a Markdown or LaTeX file's own markup, put on and taken off -- in the
 // file, and in the box an actor's proposed lines are edited in -- and in any other file, left as they were.
 import fs from "node:fs";

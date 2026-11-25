@@ -1,4 +1,4 @@
-// The LaTeX editor's text folded away (ag_apps/latex/panel/latex.js, edFoldText), as its files fold away: offered while its
+// The LaTeX editor's text folded away (panel/latex.js, edFoldText), as its files fold away: offered while its
 // preview is shown, a thin bar in the text's place, the preview taking the width; kept as the panel is made anew (its
 // task left and come back to, the page reloaded), and shown again by the bar, another file opened, the preview hidden,
 // a place in its file asked for (a double-click in the PDF). The first test's preview runs a script (no LaTeX needed):
