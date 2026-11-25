@@ -12,7 +12,7 @@
 // sign in (or again, once it lapsed), sign out, the project (the folder's own, or one linked by its link). Who changed
 // which file, and the open file's lines, are asked for every OL_EVERY ms while a project is known, and at once when the
 // Changes window is picked again.
-import { agApp, ago, el, get, HUE_MAIN, paneNote, post } from "/_ag/lib/fileedit/page.js";
+import { ago, el, galaxia, get, HUE_MAIN, paneNote, post } from "/_ag/lib/fileedit/page.js";
 import { ed, edHead, edRel, edShowFile, edUnder } from "/_ag/lib/fileedit/editor.js";
 import { edTree } from "/_ag/lib/fileedit/editor-tree.js";
 import { edSince, edWindowSaid } from "/_ag/lib/fileedit/recent.js";
@@ -335,7 +335,7 @@ export const olParts = { head: olButton, who: olWho, marks: olRowMarks, view: ol
   windowPicked: () => { olFiles(); olAsk(true); },        // the Changes window picked: asked again at once
   viewed: (s) => { s.ol.sig = ""; olMark(s, ed.ol.path === s.path ? ed.ol.lines : []); olAsk(true); } };
 export function olStart() {
-  if (!agApp) return;
+  if (!galaxia) return;
   olLoad();
   clearInterval(ed.ol.timer);
   ed.ol.timer = setInterval(() => { olAsk(); if (!document.hidden) olFiles(); }, OL_EVERY);

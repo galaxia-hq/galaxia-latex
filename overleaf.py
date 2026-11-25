@@ -3,7 +3,7 @@ their own Dropbox copy -- when the paper's folder is synced with an Overleaf pro
 Dropbox/Apps/Overleaf/<project>), and so changes on disk with no actor's name on them.
 
     Account        the user's Overleaf sign-in: its session cookie, kept in the app's data folder (readable by the user
-                   alone), taken from a Chrome window they sign in in (app_kit.signin: any way Overleaf lets them -- a
+                   alone), taken from a Chrome window they sign in in (signin.py: any way Overleaf lets them -- a
                    password, Google, their institution); `get` a page of the site as them, SignedOut when it lapsed
     project_root   the folder of a Dropbox-synced project a path is in, and the project's name
     History        a project's history, read through the endpoints Overleaf's own History panel reads (not a
@@ -26,7 +26,7 @@ import urllib.parse
 import urllib.request
 from typing import Dict, List, Optional, Tuple
 
-from application_layer.app_kit import signin
+import signin
 
 SITE = "https://www.overleaf.com"
 COOKIE = "overleaf_session2"

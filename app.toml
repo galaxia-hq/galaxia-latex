@@ -1,12 +1,13 @@
-# The LaTeX editor: a paper's files edited live, as the Files app edits them (application_layer.app_kit.fileedit: every page with a file
-# open, and the file on disk, one more of its editors -- the lines the user is editing, its conflict zone, asked about),
+# The LaTeX editor: a paper's files edited live (galaxia_app.fileedit: every page with a file open, and the file on
+# disk, one more of its editors -- the lines the user is editing, its conflict zone, asked about),
 # and beside the file its build: the command that builds the paper (latexmk on its main .tex, until another is set),
 # set by the user or an agent, run by either (Execute, ⌘↵), and the PDF it makes -- a source line to its place in the
 # PDF and back (SyncTeX), the build's errors and warnings listed and marked on their lines. The command can be any (a
 # dev server, an HTML build): what it makes is shown beside the file. One per LaTeX editor started, on a folder, with
 # an agent of its own (started with it), who alone is given its tools and instructions -- as the Browser and
 # DocWriter are. Lines selected in a file are sent from there to any actor of the gatherer, with what to do, as the
-# user's message (message_actors).
+# user's message (message_actors). Its backend is a process of its own (galaxia_app); its panel talks to Galaxia with the
+# panel kit (Galaxia.connect()).
 name = "latex"
 label = "LaTeX Editor"
 version = "1"
@@ -15,6 +16,7 @@ instances = "many"
 access = "task"
 mark = "mark.svg"
 replaces = ["editor"]
+galaxia = "1.2"
 instructions = """You work with the user's LaTeX editor, in the dashboard: it edits the files of a folder (a paper's) live,
 the user and you together. Change files with its tools -- latex_read, latex_edit (old_string -> new_string, as your own
 Edit), latex_write (a whole file) -- not your own edit tools or shell commands: they work on any file, and a file the user
@@ -36,7 +38,7 @@ offered = true
 name = "LaTeX · {folder}"
 
 [backend]
-python = "backend:LatexApp"
+command = ["python", "-m", "galaxia_app.run", "backend:LatexApp"]
 
 [panel]
 entry = "panel/index.html"
@@ -121,7 +123,7 @@ description = "No build for the project any more: {key}."
 name = "latex.preview_ran"
 description = "A run, once over: {key, checkout, command, show, by, file, state, code, started, ended}."
 
-# A file, from a link to it (application_layer/app_kit/links.py): shown at a line, in the LaTeX editor -- a plain file path an agent writes
+# A file, from a link to it (galaxia_app's links): shown at a line, in the LaTeX editor -- a plain file path an agent writes
 # opens in the Files app instead (its `paths`).
 [[links]]
 form = "file/<path...>"

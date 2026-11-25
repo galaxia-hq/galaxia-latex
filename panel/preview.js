@@ -6,7 +6,7 @@
 // edShowFile). Hidden until it is first run, or opened by its button; its × hides it again. A LaTeX build's errors,
 // warnings and bad boxes (its log's, read by the backend: runs.problems) are listed under Problems, each opening its
 // file at its line, and marked on those lines in the LaTeX editor (edProblems).
-import { agApp, el } from "/_ag/lib/fileedit/page.js";
+import { el, forEditor, galaxia, instanceId, shownTheme } from "/_ag/lib/fileedit/page.js";
 import { ed, edShowFile } from "/_ag/lib/fileedit/editor.js";
 import { edExecute, edPreviewShown, edProblems, pvPath } from "./latex.js";
 
@@ -16,7 +16,7 @@ let pvApi = null;
 // the tab picked and where its output and its result were scrolled; and, for the PDF it showed, its place (page, zoom,
 // where on it) -- pdf.js keeps one itself only for the very same build, not for one made meanwhile.
 const PV_KEEP_MS = 250;          // ms after the preview last moves that where it is is kept
-const pvKey = () => `ag-editor-preview:${(agApp && agApp.instance) || ""}`;
+const pvKey = () => `ag-editor-preview:${instanceId()}`;
 function pvKept() {
   try { const v = JSON.parse(localStorage.getItem(pvKey()) || "null"); return v && typeof v === "object" ? v : {}; }
   catch (e) { return {}; }
@@ -57,12 +57,14 @@ export function pvMount(box) {
       el("pre", { class: "pv-out", tabindex: "0", "aria-label": "Output", hidden: "" }),
       el("button", { type: "button", class: "pv-busy", hidden: "",
         title: "Rebuilding · click to see the output" }))));
-  pvApi = pvMake(agApp, box.firstChild);
+  pvApi = pvMake(galaxia, box.firstChild);
   let shown = pvKept().shown;                        // this LaTeX editor's, else as the last one was left
   if (typeof shown !== "boolean") try { shown = localStorage.getItem("ag-editor-preview-shown") === "1"; } catch (e) { shown = false; }
   if (shown) queueMicrotask(() => pvShow(true));     // (once the LaTeX editor has its folder: edMount)
 }
-function pvMake(ag, root) {
+// `g`: the panel kit's object (galaxia), connected: its own tools called as the user (tools.call), its backend's messages
+// (ui.onMessage), its instance.
+function pvMake(g, root) {
   const OUT_MAX = 300000;                               // the most characters of a run's output kept here
   // eslint-disable-next-line no-control-regex -- a terminal's escapes (ESC [ ..., ESC ] ... BEL), taken out
   const ANSI = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
@@ -82,9 +84,9 @@ function pvMake(ag, root) {
   const clean = (t) => t.replace(ANSI, "").replace(/\r\n/g, "\n").split("\n")
     .map((l) => l.includes("\r") ? l.split("\r").filter(Boolean).pop() || "" : l).join("\n");
   const json = (r) => { const t = (r.content || []).map((c) => c.text || "").join(""); if (r.isError) throw new Error(t); return JSON.parse(t); };
-  const call = async (tool, args) => json(await ag.tools.call(`preview_${tool}`, args));
+  const call = async (tool, args) => json(await g.tools.call(`preview_${tool}`, args || {}));
   async function api(path, init) {
-    const r = await ag.api(`preview/${path}`, init);
+    const r = await fetch(forEditor(`/api/preview/${path}`), { cache: "no-store", ...(init || {}) });
     const got = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(got.error || `${r.status}`);
     return got;
@@ -111,7 +113,7 @@ function pvMake(ag, root) {
     } catch (e) { pv.err = e.message; }
     draw(); out();
   }
-  ag.onMessage((m) => {
+  g.ui.onMessage((m) => {
     if (!m) return;
     if (m.run) {
       const r = m.run;
@@ -196,7 +198,7 @@ function pvMake(ag, root) {
     const a = pv.about, s = r && r.shows;
     if (!s) return null;
     if (s.url) return s.url;
-    const q = new URLSearchParams({ gatherer: ag.gatherer, instance: ag.instance, v: String(s.mtime || 0) });
+    const q = new URLSearchParams({ gatherer: g.instance.group, instance: g.instance.id, v: String(s.mtime || 0) });
     const url = s.path && s.exists && a ? `/api/preview/files/${a.token}/${s.rel.split("/").map(encodeURIComponent).join("/")}?${q}` : null;
     if (r.state === "running" && pv.held !== null && !(pv.held && pv.held.rel !== s.rel)) return pv.held && pv.held.url;
     pv.held = url ? { rel: s.rel, url } : (r.state === "running" ? false : null);
@@ -479,11 +481,11 @@ function pvMake(ag, root) {
     const vars = { "--bg": "--page", "--bg-surface": "--page", "--bg-elevated": "--surface", "--text": "--ink",
       "--text-secondary": "--ink-2", "--text-faint": "--muted", "--accent": "--s1", "--bg-hover": "--wash", "--border-light": "--ring" };
     for (const [k, from] of Object.entries(vars)) if (v(from)) doc.style.setProperty(k, v(from));
-    const mode = (ag.theme.current && ag.theme.current.mode) || "light";
+    const mode = shownTheme();
     doc.setAttribute("data-docwriter-theme", mode);            // the viewer's stylesheet (DocWriter's build): its colours
     doc.style.colorScheme = mode;
   }
-  ag.theme.on(() => { if (pv.pdf) pdfTheme(pv.pdf); });
+  window.addEventListener("ag-theme", () => { if (pv.pdf) pdfTheme(pv.pdf); });   // (start.js's, as the theme changes)
   function pdfHooks(f) {
     let box = null;
     try { box = f.frame.contentDocument.getElementById("viewerContainer"); } catch (e) { /* not the viewer's page */ }

@@ -1,11 +1,11 @@
 // ------------------------------------------------------------------ the LaTeX editor
-// What the LaTeX editor adds to application_layer.app_kit.fileedit's editor (its panel's code, from /_ag/lib/fileedit/), given to it by edAdd:
+// What the LaTeX editor adds to galaxia_app.fileedit's editor (its panel's code, from /_ag/lib/fileedit/), given to it by edAdd:
 // the project's preview in a column beside the file (preview.js: ed.pv), run by Execute (⌘↵); a LaTeX build's problems
 // marked on their lines; "→ PDF" and a double-click in a TeX source, to its place in the PDF; and ⌘B / ⌘I in LaTeX's
 // markup, \textbf{…} and \textit{…}; the file's text folded away, the preview taking the width; and who changed its
 // lines on Overleaf (overleaf.js). The panel's one entry
 // (index.html): the rest imported, its parts given to edAdd, then the panel started (edStart).
-import { agApp, el, ICONS, MAC, paneNote, strokeIcon, widthGrip } from "/_ag/lib/fileedit/page.js";
+import { el, ICONS, instanceId, MAC, paneNote, strokeIcon, widthGrip } from "/_ag/lib/fileedit/page.js";
 import { ed, edAdd, edBase, edDiskConflicts, edHead, edRel, edSave } from "/_ag/lib/fileedit/editor.js";
 import { edStart } from "/_ag/lib/fileedit/start.js";
 import { pvLocate, pvMount, pvRun } from "./preview.js";
@@ -170,7 +170,7 @@ function edPreviewColumn(work) {
 // back to, the page reloaded), it is folded again if its preview is shown again.
 const ED_TEXT_GLYPH = "M3.25 2.75h9.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5v-7.5"
   + "a1.5 1.5 0 0 1 1.5-1.5zM8.5 2.75v10.5M4.25 6h2.25M4.25 8.25h2.25M4.25 10.5h1.25";   // two columns, text in the left
-const edTextKey = () => `ag-latex-text-folded:${(agApp && agApp.instance) || ""}`;
+const edTextKey = () => `ag-latex-text-folded:${instanceId()}`;
 const edPreviewOn = () => !!(ed.pv && !ed.pv.hidden);
 // `reader`: by the reader's click (the button, the bar), the keys moved with it if they were in the panel; else (the
 // preview hidden, another file opened) moved only off the bar, as it goes.
