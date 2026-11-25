@@ -277,8 +277,7 @@ class ServedTest(ServedBase):
     def test_an_agent_sets_shows_and_runs_it(self):
         """As its agent calls its tools (the gateway's call; from its shell, `ag apps call latex_preview_<op>`, the
         same): an agent's command waits for the user to let it run; its run's problems as lines."""
-        from application_layer.dashboard import task_links
-        task_links.link("g", self.inst.id, "c1")                          # its LaTeX editor's actor
+        self.d.in_task(self.inst, "c1")                          # its LaTeX editor's actor
         show = lambda: json.loads(self.tool("latex_preview_show", {"path": self.repo}))   # noqa: E731
         self.assertIsNone(show()["preview"])
         got = json.loads(self.tool("latex_preview_set", {"path": self.repo, "command": "python3 {file}", "show": "out.svg"}))
@@ -312,8 +311,7 @@ class EditToolsTest(ServedBase):
 
     def setUp(self):
         super().setUp()
-        from application_layer.dashboard import task_links
-        task_links.link("g", self.inst.id, "c1")
+        self.d.in_task(self.inst, "c1")
         self.told = []
         insert = self.h.insert
 
