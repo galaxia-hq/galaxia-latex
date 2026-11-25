@@ -48,6 +48,7 @@ docs = true
 actors = true
 edit_guard = true
 message_actors = true
+context = true
 
 [[tools]]
 name = "read"
