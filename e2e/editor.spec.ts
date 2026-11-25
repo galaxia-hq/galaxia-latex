@@ -240,6 +240,10 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
     await expect(panel.locator(".ed-pv")).toBeVisible(); // the preview open again
   };
   await panel.locator(".ed-row", { hasText: "paper.tex" }).first().click();
+  // open before Execute is pressed, as the reader sees it: while it opens, its header is drawn again as it gets the file
+  // (its "→ PDF", who has it open) and Execute moves -- pressed where it was, released on what is there now, no click
+  await expect(panel.locator(".cm-content")).toContainText("Page 5.");
+  await expect(panel.locator(".ed-head .ed-status")).toHaveText("Saved");
   await panel.locator("button.ed-exec").click();
   await panel.getByRole("button", { name: "Save and run" }).click();
   await expect(panel.locator(".pv-st")).toContainText("Done", { timeout: 60_000 });

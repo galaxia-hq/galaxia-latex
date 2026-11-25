@@ -36,11 +36,14 @@ export async function edExecute() {
   catch (e) { paneNote(e.message); }
 }
 
-// Execute: the project's preview run, beside the file (edExecute).
+// Execute: the project's preview run, beside the file (edExecute). One, made once and kept from one header to the next,
+// as "→ PDF" is (edHeadPut leaves a part it shows already where it is): the header is drawn again every few seconds and
+// at each edit, and a button made anew between a press and its release would take that click away.
+let edExecButton = null;
 function edExecBtn() {
-  return el("button", { type: "button", class: "ed-exec",
+  return (edExecButton ||= el("button", { type: "button", class: "ed-exec",
     title: `Run the project's preview (${MAC ? "⌘↵" : "Ctrl+Enter"})`,
-    onclick: edExecute, "aria-keyshortcuts": MAC ? "Meta+Enter" : "Control+Enter" }, strokeIcon(ICONS.play, 13), "Execute");
+    onclick: edExecute, "aria-keyshortcuts": MAC ? "Meta+Enter" : "Control+Enter" }, strokeIcon(ICONS.play, 13), "Execute"));
 }
 
 // A LaTeX build's problems (preview.js, from its log), each file's marked on its lines when it is open -- whichever
@@ -75,8 +78,12 @@ function edMarkProblems(s) {
   v.dispatch({ effects: [].concat(told.effects || [], s.probs.set.of(tinted),
     s.probs.gutter.reconfigure(diags.length && A.lintGutter ? A.lintGutter() : [])) });
 }
-// Whether the file open is a TeX source, its places in what it built shown: "→ PDF" offered.
+// Whether the file open is a TeX source, its places in what it built shown: "→ PDF" offered -- one button, kept as
+// Execute is (edExecBtn).
 const edTexToPdf = () => !!(ed.file && /\.(tex|ltx)$/i.test(ed.file));
+let edToPdfButton = null;
+const edToPdfBtn = () => (edToPdfButton ||= el("button", { type: "button", class: "ed-topdf", onclick: () => edToPdf(),
+  title: "Show the cursor's line in the PDF. Double-click in the source or the PDF to jump between them." }, "→ PDF"));
 // `at`: the place in the file (a double-click's); else the cursor's.
 async function edToPdf(at = null) {
   const s = ed.s;
@@ -207,9 +214,7 @@ function edTextOpening(path, asked) {
 }
 edAdd({
   lead: () => { edTextBar(); return edPreviewOn() && !ed.folded ? ed.textHide : null; },
-  head: (x) => [x && x === ed.s && edTexToPdf() ? el("button", { type: "button", class: "ed-topdf", onclick: () => edToPdf(),
-    title: "Show the cursor's line in the PDF. Double-click in the source or the PDF to jump between them." }, "→ PDF") : null,
-  edExecBtn()],
+  head: (x) => [x && x === ed.s && edTexToPdf() ? edToPdfBtn() : null, edExecBtn()],
   work: edPreviewColumn,
   opening: edTextOpening,
   keys: edExecKey,
