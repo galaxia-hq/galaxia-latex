@@ -200,8 +200,13 @@ test("left while typing in a LaTeX editor's file, the cursor is back where it wa
   await expect(panel.locator(".cm-cursor-primary")).toBeVisible(); // the keys back, the cursor shown
   await page.keyboard.type("!");
   await expect.poll(line250).toBe("x250 = 250 #here!"); // typing goes on where it was
-  // left from the actor's message box: the cursor kept, the keys not taken back
-  await page.locator("#composer-text").click();
+  // left from the actor's message box: the cursor kept, the keys not taken back (the box in Chat's panel, the agent
+  // pane's frame, where Galaxia draws every agent's pane so; else the page's own)
+  const chat = page.locator("#pane-here iframe.app-frame");
+  const box = (await chat.count())
+    ? page.frameLocator("#pane-here iframe.app-frame").locator("#composer-text")
+    : page.locator("#composer-text");
+  await box.click();
   await page.waitForTimeout(1200);
   await away();
   expect(await frame().evaluate("ed.s.view.hasFocus")).toBe(false);
