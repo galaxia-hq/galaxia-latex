@@ -13,7 +13,7 @@
 // which file, and the open file's lines, are asked for every OL_EVERY ms while a project is known, and at once when the
 // Changes window is picked again.
 import { ago, el, galaxia, get, HUE_MAIN, paneNote, post } from "/api/fileedit/page.js";
-import { ed, edHead, edRel, edShowFile, edUnder } from "/api/fileedit/editor.js";
+import { ed, edHead, edKeep, edRel, edShowFile, edUnder } from "/api/fileedit/editor.js";
 import { edTree } from "/api/fileedit/editor-tree.js";
 import { edSince, edWindowSaid } from "/api/fileedit/recent.js";
 
@@ -22,8 +22,7 @@ const OL_SIGNING_EVERY = 1500;   // ms between looks at the sign-in, while its w
 
 ed.ol = { view: null, lines: [], people: [], path: "", err: "", pop: null, timer: 0,
   files: {}, everyone: [], filesSig: "", goto: null,      // who changed which file (overleaf/files); a latest change to go to
-  asked: 0, askedFiles: 0,                                // the latest ask of each: an earlier one's answer, come late, dropped
-  whoNode: null, whoSig: "" };                            // the header's people, kept while the same (olWho)
+  asked: 0, askedFiles: 0 };                             // the latest ask of each: an earlier one's answer, come late, dropped
 
 const hues = Object.values(HUE_MAIN);
 // A person's colour: always the same one for them.
@@ -179,12 +178,14 @@ function olWhen(at) {
 }
 const olCard = { box: null, anchor: null, timer: 0, watch: 0 };
 function olHover(node, rows) {
-  node.addEventListener("mouseenter", () => {
-    clearTimeout(olCard.timer);
-    olCard.timer = setTimeout(() => olShowCard(node, rows()), olCard.box ? 0 : 250);
-  });
-  node.addEventListener("mouseleave", () => { clearTimeout(olCard.timer); olCard.timer = setTimeout(olHideCard, 80); });
+  node.addEventListener("mouseenter", () => olHoverIn(node, rows));
+  node.addEventListener("mouseleave", olHoverOut);
 }
+function olHoverIn(node, rows) {
+  clearTimeout(olCard.timer);
+  olCard.timer = setTimeout(() => olShowCard(node, rows()), olCard.box ? 0 : 250);
+}
+function olHoverOut() { clearTimeout(olCard.timer); olCard.timer = setTimeout(olHideCard, 80); }
 function olShowCard(anchor, rows) {
   olHideCard();
   const box = olCard.box = el("div", { class: "ed-ol-card", role: "tooltip" }, ...rows);
@@ -202,21 +203,26 @@ function olHideCard() {
 }
 const olCardHead = (who) => el("div", { class: "hd" }, ...who.slice(0, 2).map(olChip),
   el("b", { text: olNames(who) }), el("span", { class: "q", text: "on Overleaf" }));
-// Beside the header's actors' avatars: everyone who changed the project in the window, the latest first.
-// Kept from one header to the next while they are the same (the header is drawn again every few seconds: a card shown
-// over one of them would go with it).
+// Beside the header's actors' avatars: everyone who changed the project in the window, the latest first. Each person's
+// initials one button, and the part holding them one, kept from one header to the next (edKeep: the header is drawn
+// again every few seconds and at each edit -- a button made anew between a press and its release would take that click
+// away, and a card shown over one would go with it).
 function olWho(x) {
   const v = ed.ol.view, all = ed.ol.everyone;
   if (!v || !v.project || !all.length || (x && x !== ed.s)) return null;
-  const sig = JSON.stringify([all.length, all.slice(0, 5).map((p) => [olKey(p), p.at, p.files, p.path])]);
-  if (ed.ol.whoNode && ed.ol.whoSig === sig) return ed.ol.whoNode;
-  ed.ol.whoSig = sig;
-  return ed.ol.whoNode = el("span", { class: "ed-ol-people" },
-    ...all.slice(0, 5).map((p) => olChipButton(p, null, () => [olCardHead([p]),
-      el("div", { text: `Last edit: ${olWhen(p.at)}` }),
-      el("div", { class: "q", text: `in ${edRel(p.path)}` }),
-      el("div", { class: "q", text: `${p.files} file${p.files === 1 ? "" : "s"} changed in the last ${edWindowSaid()}` }),
-      el("div", { class: "go", text: "Click to go to it" })])),
+  return edKeep("ol-people", "span", { class: "ed-ol-people" },
+    ...all.slice(0, 5).map((p) => {
+      const rows = () => [olCardHead([p]),
+        el("div", { text: `Last edit: ${olWhen(p.at)}` }),
+        el("div", { class: "q", text: `in ${edRel(p.path)}` }),
+        el("div", { class: "q", text: `${p.files} file${p.files === 1 ? "" : "s"} changed in the last ${edWindowSaid()}` }),
+        el("div", { class: "go", text: "Click to go to it" })];
+      return edKeep(`ol-who:${olKey(p)}`, "button", { type: "button", class: "ed-ol-who", style: `--who: ${olColor(p)}`,
+        "aria-label": `${p.name}, last edit ${olWhen(p.at)}: click to go to it`,
+        onmousedown: (ev) => ev.stopPropagation(),
+        onclick: (ev) => { ev.preventDefault(); ev.stopPropagation(); olHideCard(); olGoTo(p); },
+        onmouseenter: (ev) => olHoverIn(ev.currentTarget, rows), onmouseleave: olHoverOut }, olInitials(p));
+    }),
     all.length > 5 ? el("span", { class: "n", text: `+${all.length - 5}` }) : null);
 }
 // On a tree's row: who changed the file, or (a closed folder's) one in it.
@@ -250,18 +256,23 @@ function olField(s) {
 }
 
 // ---- the header's button, and its menu
+// One button, made once and kept from one header to the next (edKeep), as Execute is: what it says and its title as the
+// sign-in and the project are. The header is drawn again every few seconds and at each edit: a button made anew
+// between a press and its release would take that click away, and the menu would be left anchored to one gone.
 function olButton(x) {
   const v = ed.ol.view;
   if (!v || (x && x !== ed.s)) return null;          // a file shown, not edited (an image, a PDF): none
-  if (!v.project && !v.synced && !v.signed_in) return el("button", { type: "button", class: "ed-ol-btn quiet", title: "Link an Overleaf project to see who changed lines there",
-    onclick: (ev) => olOpenPop(ev.currentTarget) }, "Overleaf");
-  if (!v.signed_in) return el("button", { type: "button", class: "ed-ol-btn want", onclick: (ev) => olOpenPop(ev.currentTarget),
-    title: v.signed_out ? "Your Overleaf sign-in lapsed. Sign in again to see who changed lines there." : "Sign in to Overleaf to see who changed lines there" },
-    v.signing && v.signing.state === "open" ? "Signing in to Overleaf…" : v.signed_out ? "Overleaf: sign in again" : "Sign in to Overleaf");
-  return el("button", { type: "button", class: "ed-ol-btn", onclick: (ev) => olOpenPop(ev.currentTarget),
-    title: !v.project ? "No Overleaf project for this folder. Click to link one."
-      : `Overleaf project: ${v.project.name}. Who changed it there in the last ${edWindowSaid()} is shown by their initials.` },
-    "Overleaf");
+  const [cls, title, text] = !v.project && !v.synced && !v.signed_in
+    ? ["ed-ol-btn quiet", "Link an Overleaf project to see who changed lines there", "Overleaf"]
+    : !v.signed_in
+      ? ["ed-ol-btn want", v.signed_out ? "Your Overleaf sign-in lapsed. Sign in again to see who changed lines there."
+        : "Sign in to Overleaf to see who changed lines there",
+      v.signing && v.signing.state === "open" ? "Signing in to Overleaf…" : v.signed_out ? "Overleaf: sign in again" : "Sign in to Overleaf"]
+      : ["ed-ol-btn", !v.project ? "No Overleaf project for this folder. Click to link one."
+        : `Overleaf project: ${v.project.name}. Who changed it there in the last ${edWindowSaid()} is shown by their initials.`,
+      "Overleaf"];
+  return edKeep("ol-button", "button", { type: "button", class: cls, title, onclick: (ev) => olOpenPop(ev.currentTarget) },
+    text);
 }
 function olOpenPop(anchor) {
   if (ed.ol.pop) return olClosePop();

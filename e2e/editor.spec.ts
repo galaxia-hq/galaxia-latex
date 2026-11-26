@@ -84,21 +84,23 @@ test("the header drawn again keeps its mode's menu in the page, with the keys, a
 }) => {
   // the header is drawn again every ED_TICK and at each edit: a native menu taken out of the page closes, and text
   // taken out loses its selection, so the menu and what reads the same stay in place. (Headless Chrome closes an open
-  // menu on its own, so what is checked is that it is never taken out.)
+  // menu on its own, so what is checked is that it is never taken out.) Drawn again here by the test (edHead), as its
+  // tick does: with every part of it kept, a header drawn again may change none of its children.
   const { repo } = project();
   const { sid, src } = await startEditor(page, repo);
   const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "plot.py" }).first().click();
   await expect(panel.locator(".cm-content")).toContainText("print('drawing')");
   const frame = page.frames().find((f) => f.url().startsWith(src.origin))!;
-  // the header's redraws counted, and each time the menu was taken out of it
-  await frame.evaluate(`(() => {
+  // each time the menu was taken out of the header; and the header drawn again, twice, by `redraw()`
+  await frame.evaluate(`(async () => {
+    const { edHead } = await import("/api/fileedit/editor.js");
     const head = document.querySelector(".ed-head"), pick = head.querySelector(".ed-mode-pick");
-    window.redrawn = 0; window.out = 0;
+    window.out = 0;
     new MutationObserver((ms) => {
-      window.redrawn++;
       for (const m of ms) if ([...m.removedNodes].includes(pick)) window.out++;
     }).observe(head, { childList: true });
+    window.redraw = async () => { for (const _ of [1, 2]) { edHead(); await new Promise((ok) => setTimeout(ok, 50)); } };
     pick.querySelector("select").dataset.first = "1";
   })()`);
   const menu = panel.locator(".ed-mode-pick select");
@@ -108,7 +110,7 @@ test("the header drawn again keeps its mode's menu in the page, with the keys, a
       const menu = document.querySelector(".ed-mode-pick select");
       return { out: window.out, first: menu.dataset.first === "1", keys: document.activeElement === menu };
     })()`);
-  await expect.poll(() => frame.evaluate("window.redrawn"), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  await frame.evaluate("redraw()");
   expect(await shown()).toEqual({ out: 0, first: true, keys: true });
   await menu.selectOption("handsoff");
   await expect(menu).toHaveValue("handsoff");
@@ -118,9 +120,8 @@ test("the header drawn again keeps its mode's menu in the page, with the keys, a
     const r = document.createRange();
     r.selectNodeContents(document.querySelector(".ed-head .ed-path"));
     getSelection().removeAllRanges(); getSelection().addRange(r);
-    window.redrawn = 0;
   })()`);
-  await expect.poll(() => frame.evaluate("window.redrawn"), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  await frame.evaluate("redraw()");
   expect(await frame.evaluate("getSelection().toString()")).toBe("plot.py");
   await endEditor(page, request, sid, src);
 });

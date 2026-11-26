@@ -6,7 +6,7 @@
 // file's text folded away, the preview taking the width; and who changed its lines on Overleaf (overleaf.js). The
 // panel's one entry (index.html): the rest imported, its parts given to edAdd, then the panel started (edStart).
 import { el, ICONS, instanceId, MAC, paneNote, strokeIcon, widthGrip } from "/api/fileedit/page.js";
-import { ed, edAdd, edBase, edDiskConflicts, edHead, edRel, edSave } from "/api/fileedit/editor.js";
+import { ed, edAdd, edBase, edDiskConflicts, edHead, edKeep, edRel, edSave } from "/api/fileedit/editor.js";
 import { edStart } from "/api/fileedit/start.js";
 import { pvLocate, pvMount, pvRun } from "./preview.js";
 import { olParts, olStart } from "./overleaf.js";
@@ -36,15 +36,12 @@ export async function edExecute() {
   catch (e) { paneNote(e.message); }
 }
 
-// Execute: the project's preview run, beside the file (edExecute). One, made once and kept from one header to the next,
-// as "→ PDF" is (edHeadPut leaves a part it shows already where it is): the header is drawn again every few seconds and
-// at each edit, and a button made anew between a press and its release would take that click away.
-let edExecButton = null;
-function edExecBtn() {
-  return (edExecButton ||= el("button", { type: "button", class: "ed-exec",
-    title: `Run the project's preview (${MAC ? "⌘↵" : "Ctrl+Enter"})`,
-    onclick: edExecute, "aria-keyshortcuts": MAC ? "Meta+Enter" : "Control+Enter" }, strokeIcon(ICONS.play, 13), "Execute"));
-}
+// Execute: the project's preview run, beside the file (edExecute). One, made once and kept from one header to the next
+// (edKeep), as "→ PDF" and Overleaf's button are: the header is drawn again every few seconds and at each edit, and a
+// button made anew between a press and its release would take that click away.
+const edExecBtn = () => edKeep("latex-exec", "button", { type: "button", class: "ed-exec",
+  title: `Run the project's preview (${MAC ? "⌘↵" : "Ctrl+Enter"})`,
+  onclick: edExecute, "aria-keyshortcuts": MAC ? "Meta+Enter" : "Control+Enter" }, strokeIcon(ICONS.play, 13), "Execute");
 
 // A LaTeX build's problems (preview.js, from its log), each file's marked on its lines when it is open -- whichever
 // file of the document it is: a marker in the gutter, the place underlined (an undefined macro, a label: itself; else
@@ -81,9 +78,8 @@ function edMarkProblems(s) {
 // Whether the file open is a TeX source, its places in what it built shown: "→ PDF" offered -- one button, kept as
 // Execute is (edExecBtn).
 const edTexToPdf = () => !!(ed.file && /\.(tex|ltx)$/i.test(ed.file));
-let edToPdfButton = null;
-const edToPdfBtn = () => (edToPdfButton ||= el("button", { type: "button", class: "ed-topdf", onclick: () => edToPdf(),
-  title: "Show the cursor's line in the PDF. Double-click in the source or the PDF to jump between them." }, "→ PDF"));
+const edToPdfBtn = () => edKeep("latex-topdf", "button", { type: "button", class: "ed-topdf", onclick: () => edToPdf(),
+  title: "Show the cursor's line in the PDF. Double-click in the source or the PDF to jump between them." }, "→ PDF");
 // `at`: the place in the file (a double-click's); else the cursor's.
 async function edToPdf(at = null) {
   const s = ed.s;
