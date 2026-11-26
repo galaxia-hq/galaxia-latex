@@ -1,4 +1,4 @@
-# The LaTeX editor: a paper's files edited live (galaxia_app.fileedit: every page with a file open, and the file on
+# The LaTeX editor: a paper's files edited live (galaxia-fileedit: every page with a file open, and the file on
 # disk, one more of its editors -- the lines the user is editing, its conflict zone, asked about),
 # and beside the file its build: the command that builds the paper (latexmk on its main .tex, until another is set),
 # set by the user or an agent, run by either (Execute, ⌘↵), and the PDF it makes -- a source line to its place in the

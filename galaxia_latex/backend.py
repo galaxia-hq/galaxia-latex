@@ -1,4 +1,4 @@
-"""The LaTeX editor (app.toml): a paper's files edited live, with the actors (galaxia_app.fileedit: FileEdit, its panel's
+"""The LaTeX editor (app.toml): a paper's files edited live, with the actors (galaxia-fileedit's FileEdit, its panel's
 code and its agents' file tools), and beside them the project's build -- its preview (runs.py): a command run in the
 checkout (latexmk on the main .tex, guessed until one is set), set by the user in the panel or by an agent with its
 tools (from the shell too: `ag apps call latex_preview_<...>`), run by either, and what it makes. A plain program, run
@@ -49,7 +49,8 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from galaxia_app import (Caller, GalaxiaError, Here, Instance, Invalid, NotFound, Refused, Response, ToolResult,
                          connect)
-from galaxia_app.fileedit import USER, FileEdit
+
+from galaxia_fileedit import USER, FileEdit
 
 from . import overleaf as O
 from . import runs as R

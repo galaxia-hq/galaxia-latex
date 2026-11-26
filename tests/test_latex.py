@@ -1,6 +1,6 @@
 """The LaTeX editor app (app.toml, backend.py): set up as the Browser and DocWriter are -- one per LaTeX editor started, on
 a folder, its tools its attached actor's -- its panel and its routes over Galaxia's files shared live
-(galaxia_app.fileedit, whose own tests are Galaxia's), and each git project's preview beside the file -- the command its
+(galaxia-fileedit, whose own tests are that library's), and each git project's preview beside the file -- the command its
 Execute runs in the checkout of the file open, and what it makes -- kept as its events (each project's by its
 repository, shared by the gatherer's LaTeX editors), set by the user (its panel) or an agent (its tools; from its shell,
 `ag apps call latex_preview_<...>`), an agent's command run only once the user lets it; its runs told to its panels,
@@ -262,15 +262,17 @@ class ServedTest(ServedBase):
         status, headers, raw = self.at_app("/latex.js")                  # which imports its own and fileedit's
         self.assertEqual(status, 200)
         self.assertIn(kind(headers), ("text/javascript", "application/javascript"))   # a module: run only if JavaScript
-        for module in (b'"./preview.js"', b'"/_galaxia/fileedit/editor.js"', b'"/_galaxia/fileedit/start.js"'):
+        for module in (b'"./preview.js"', b'"/api/fileedit/editor.js"', b'"/api/fileedit/start.js"'):
             self.assertIn(module, raw)
         self.assertEqual(self.at_app("/preview.js")[0], 200)
-        for lib in ("page.js", "editor.js", "start.js", "editor.css"):  # galaxia_app.fileedit's, served on its origin
-            status, headers, _ = self.at_app(f"/_galaxia/fileedit/{lib}")
+        for lib in ("page.js", "editor.js", "start.js", "editor.css"):  # galaxia-fileedit's, its backend's on its origin
+            status, headers, _ = self.at_app(f"/api/fileedit/{lib}")
             self.assertEqual(status, 200)
             if lib.endswith(".js"):
                 self.assertEqual(kind(headers), "text/javascript")
-        status, _, raw = self.at_app("/_galaxia/fileedit/vendor/editor.js")
+        for path in ("pdfjs/web/viewer.html", "pdfjs/build/pdf.mjs"):    # the PDF viewer, with it
+            self.assertEqual(self.at_app(f"/api/fileedit/{path}")[0], 200, path)
+        status, _, raw = self.at_app("/api/fileedit/vendor/editor.js")
         self.assertEqual(status, 200)
         self.assertIn(b"agEditor", raw)
         self.assertIn(b"hlLines", raw)                                    # the dashboard's highlighter, in its bundle

@@ -1,4 +1,4 @@
-// The LaTeX editor (its file editing galaxia_app.fileedit's), set up as the Browser and DocWriter are: started from a
+// The LaTeX editor (its file editing galaxia-fileedit's), set up as the Browser and DocWriter are: started from a
 // gatherer's "+ ⋯" menu on a folder, with an actor of its own below it; its panel in the top row under the head the
 // dashboard draws over every app's; opened on a file by a link to it too, the file edited there and saved to disk;
 // beside the file, the project's preview, run by Execute and shown in a column of its own, a source's place sent back
@@ -247,7 +247,7 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
   await panel.locator("button.ed-exec").click();
   await panel.getByRole("button", { name: "Save and run" }).click();
   await expect(panel.locator(".pv-st")).toContainText("Done", { timeout: 60_000 });
-  const pdf = () => page.frames().find((f) => /\/_galaxia\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
+  const pdf = () => page.frames().find((f) => /\/api\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
   const place = inPdf(page, "[app.page, app.pdfViewer.currentScaleValue]");
   await expect.poll(inPdf(page, "app.pagesCount")).toBe(5);
   await pdf()!.evaluate("PDFViewerApplication.pdfViewer.currentScaleValue = '1.5'; PDFViewerApplication.page = 3");
@@ -414,7 +414,7 @@ test("a LaTeX build shows in pdf.js, a source line to its place in the PDF and a
   await expect(panel.locator(".pv-form input[name=command]")).toHaveValue(/^latexmk -pdf -synctex=1 /);
   await panel.getByRole("button", { name: "Save and run" }).click();
   await expect(panel.locator(".pv-st")).toContainText("Done", { timeout: 60_000 });
-  const pdf = () => page.frames().find((f) => /\/_galaxia\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
+  const pdf = () => page.frames().find((f) => /\/api\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
   type Viewer = { PDFViewerApplication: { pagesCount: number; page: number } };
   await expect.poll(inPdf(page, "app.pagesCount")).toBe(2);
   await panel.locator(".cm-line").nth(4).click(); // "Second page", line 5: "→ PDF" shows its page

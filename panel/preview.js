@@ -6,8 +6,8 @@
 // edShowFile). Hidden until it is first run, or opened by its button; its × hides it again. A LaTeX build's errors,
 // warnings and bad boxes (its log's, read by the backend: runs.problems) are listed under Problems, each opening its
 // file at its line, and marked on those lines in the LaTeX editor (edProblems).
-import { atEditor, el, galaxia, instanceId, shownTheme } from "/_galaxia/fileedit/page.js";
-import { ed, edPdfViewer, edShowFile } from "/_galaxia/fileedit/editor.js";
+import { atEditor, el, galaxia, instanceId, shownTheme } from "/api/fileedit/page.js";
+import { ed, edPdfViewer, edShowFile } from "/api/fileedit/editor.js";
 import { edExecute, edPreviewShown, edProblems, pvPath } from "./latex.js";
 
 let pvApi = null;
@@ -78,7 +78,7 @@ function pvMake(g, root) {
     back: pvKept(), outTop: null, resultTop: null, probsTop: null };  // back: as it was left (pvKept), taken once each; *Top: its scrolls
 
   // ---- helpers
-  function el(...a) { return window.agKit.el(...a); }   // the panels' kit (application_layer/app_kit/js/kit.js)
+  function el(...a) { return window.agKit.el(...a); }   // the panels' kit (Galaxia's /_galaxia/kit.js)
   const spell = (s) => s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}s` : `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m`;
   const ago = (t) => { const s = Math.max(0, Date.now() / 1000 - (t || 0)); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
   const clean = (t) => t.replace(ANSI, "").replace(/\r\n/g, "\n").split("\n")

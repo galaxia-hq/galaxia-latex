@@ -12,10 +12,10 @@
 // sign in (or again, once it lapsed), sign out, the project (the folder's own, or one linked by its link). Who changed
 // which file, and the open file's lines, are asked for every OL_EVERY ms while a project is known, and at once when the
 // Changes window is picked again.
-import { ago, el, galaxia, get, HUE_MAIN, paneNote, post } from "/_galaxia/fileedit/page.js";
-import { ed, edHead, edRel, edShowFile, edUnder } from "/_galaxia/fileedit/editor.js";
-import { edTree } from "/_galaxia/fileedit/editor-tree.js";
-import { edSince, edWindowSaid } from "/_galaxia/fileedit/recent.js";
+import { ago, el, galaxia, get, HUE_MAIN, paneNote, post } from "/api/fileedit/page.js";
+import { ed, edHead, edRel, edShowFile, edUnder } from "/api/fileedit/editor.js";
+import { edTree } from "/api/fileedit/editor-tree.js";
+import { edSince, edWindowSaid } from "/api/fileedit/recent.js";
 
 const OL_EVERY = 5000;           // ms between asks for the file open's lines, while it is open
 const OL_SIGNING_EVERY = 1500;   // ms between looks at the sign-in, while its window is open

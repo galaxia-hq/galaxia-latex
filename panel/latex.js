@@ -1,13 +1,13 @@
 // ------------------------------------------------------------------ the LaTeX editor
-// What the LaTeX editor adds to galaxia_app.fileedit's editor (its panel's code, from /_galaxia/fileedit/), given to it by edAdd:
-// the project's preview in a column beside the file (preview.js: ed.pv), run by Execute (⌘↵); a LaTeX build's problems
-// marked on their lines; "→ PDF" and a double-click in a TeX source, to its place in the PDF; and ⌘B / ⌘I in LaTeX's
-// markup, \textbf{…} and \textit{…}; the file's text folded away, the preview taking the width; and who changed its
-// lines on Overleaf (overleaf.js). The panel's one entry
-// (index.html): the rest imported, its parts given to edAdd, then the panel started (edStart).
-import { el, ICONS, instanceId, MAC, paneNote, strokeIcon, widthGrip } from "/_galaxia/fileedit/page.js";
-import { ed, edAdd, edBase, edDiskConflicts, edHead, edRel, edSave } from "/_galaxia/fileedit/editor.js";
-import { edStart } from "/_galaxia/fileedit/start.js";
+// What the LaTeX editor adds to galaxia-fileedit's editor (its panel's code, from /api/fileedit/: its backend's
+// FileEdit serves it from the installed library), given to it by edAdd: the project's preview in a column beside the
+// file (preview.js: ed.pv), run by Execute (⌘↵); a LaTeX build's problems marked on their lines; "→ PDF" and a
+// double-click in a TeX source, to its place in the PDF; and ⌘B / ⌘I in LaTeX's markup, \textbf{…} and \textit{…}; the
+// file's text folded away, the preview taking the width; and who changed its lines on Overleaf (overleaf.js). The
+// panel's one entry (index.html): the rest imported, its parts given to edAdd, then the panel started (edStart).
+import { el, ICONS, instanceId, MAC, paneNote, strokeIcon, widthGrip } from "/api/fileedit/page.js";
+import { ed, edAdd, edBase, edDiskConflicts, edHead, edRel, edSave } from "/api/fileedit/editor.js";
+import { edStart } from "/api/fileedit/start.js";
 import { pvLocate, pvMount, pvRun } from "./preview.js";
 import { olParts, olStart } from "./overleaf.js";
 

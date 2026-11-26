@@ -38,7 +38,7 @@ export function project(): { repo: string; plot: string } {
  * null while there is no viewer, or none with its PDF loaded yet. A viewer's frame is there before pdf.js has run in it
  * (no PDFViewerApplication yet), and expect.poll does not call again after a call that throws. */
 export const inPdf = (page: Page, expr: string) => async () => {
-  const viewer = page.frames().find((f) => /\/_galaxia\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
+  const viewer = page.frames().find((f) => /\/api\/fileedit\/pdfjs\/web\/viewer\.html/.test(f.url()));
   if (!viewer) return null;
   return viewer
     .evaluate(`(app => (app && app.pdfDocument ? ${expr} : null))(globalThis.PDFViewerApplication)`)

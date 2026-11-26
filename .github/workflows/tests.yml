@@ -5,8 +5,11 @@
 # (playwright.config.ts).
 #
 # Galaxia's repository is private: the run checks it out with a read-only deploy key, this repository's secret
-# GALAXIA_DEPLOY_KEY (README.md, "CI"). Without it, the run says so and stops there, passing. By hand (Run workflow),
-# Galaxia's branch, tag or commit to test against can be given; else its default branch.
+# GALAXIA_DEPLOY_KEY (README.md, "CI"). So is galaxia-fileedit's, the library the app is built on (pyproject.toml's
+# dependencies: a git URL at a tag): pip fetches it with a deploy key of its own, the secret
+# GALAXIA_FILEEDIT_DEPLOY_KEY, git told to reach that URL over SSH (url.insteadOf) with it. Without both, the run says
+# so and stops there, passing. By hand (Run workflow), Galaxia's branch, tag or commit to test against can be given;
+# else its default branch.
 
 name: Tests
 
@@ -31,17 +34,22 @@ jobs:
     outputs:
       set: ${{ steps.key.outputs.set }}
     steps:
-      - name: The secret GALAXIA_DEPLOY_KEY
+      - name: The secrets GALAXIA_DEPLOY_KEY and GALAXIA_FILEEDIT_DEPLOY_KEY
         id: key
         env:
           KEY: ${{ secrets.GALAXIA_DEPLOY_KEY }}
+          FILEEDIT_KEY: ${{ secrets.GALAXIA_FILEEDIT_DEPLOY_KEY }}
         run: |
-          if [ -n "$KEY" ]; then
-            echo "set=true" >> "$GITHUB_OUTPUT"
-          else
+          set=true
+          if [ -z "$KEY" ]; then
             echo "::notice title=Tests not run: no GALAXIA_DEPLOY_KEY::This repository has no secret GALAXIA_DEPLOY_KEY, so Galaxia (szeighami/Galaxia, private) can't be checked out and the tests did not run. Add a read-only deploy key to szeighami/Galaxia (Settings > Deploy keys) and its private key here as the Actions secret GALAXIA_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
-            echo "set=false" >> "$GITHUB_OUTPUT"
+            set=false
           fi
+          if [ -z "$FILEEDIT_KEY" ]; then
+            echo "::notice title=Tests not run: no GALAXIA_FILEEDIT_DEPLOY_KEY::This repository has no secret GALAXIA_FILEEDIT_DEPLOY_KEY, so galaxia-fileedit (szeighami/galaxia-fileedit, private), the library this app is built on, can't be installed and the tests did not run. Add a read-only deploy key to szeighami/galaxia-fileedit (Settings > Deploy keys) and its private key here as the Actions secret GALAXIA_FILEEDIT_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
+            set=false
+          fi
+          echo "set=$set" >> "$GITHUB_OUTPUT"
 
   tests:
     needs: galaxia-key
@@ -72,7 +80,16 @@ jobs:
         run: pip install -e "../galaxia[dashboard]"
       - name: Build the dashboard's page (its tests serve it)
         run: python -m application_layer.server.page_build
-      - name: This app, installed (its dependencies with it)
+      - name: galaxia-fileedit reached over SSH with its deploy key, as pip fetches it (its URL in pyproject.toml)
+        env:
+          KEY: ${{ secrets.GALAXIA_FILEEDIT_DEPLOY_KEY }}
+        run: |
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/galaxia_fileedit_key" && chmod 600 "$RUNNER_TEMP/galaxia_fileedit_key"
+          ssh-keyscan github.com > "$RUNNER_TEMP/known_hosts" 2>/dev/null
+          git config --global url."ssh://git@github.com/szeighami/galaxia-fileedit".insteadOf "https://github.com/szeighami/galaxia-fileedit"
+      - name: This app, installed (its dependencies with it, galaxia-fileedit at its tag)
+        env:
+          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/galaxia_fileedit_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/known_hosts"
         run: pip install -e .
       - name: Its Node packages, from its lockfile
         run: pnpm install --frozen-lockfile
@@ -81,8 +98,10 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Its backend checked against the protocol
         run: python -m galaxia_app.conformance --app . -- python -m galaxia_latex.backend
-      - name: Its panel linted (Galaxia's panel lint)
-        run: python -m application_layer.testing.lint_panels
+      - name: Its panel linted (Galaxia's panel lint; galaxia-fileedit's modules, where it is installed)
+        run: >-
+          python -m application_layer.testing.lint_panels
+          --served "/api/fileedit/=$(python -c 'import galaxia_fileedit; print(galaxia_fileedit.PANEL)')"
       - name: Its browser tests
         env:
           GALAXIA_PYTHON: python
