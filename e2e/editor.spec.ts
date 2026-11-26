@@ -219,14 +219,29 @@ test("left while typing in a LaTeX editor's file, the cursor is back where it wa
   await endEditor(page, request, sid, src);
 });
 
+// The paper of 6 pages the next test shows as built again while its panel was gone (as an actor's run would), built
+// before it: put in place then -- built there, latexmk's seconds on a busy machine were the test's (its own first build,
+// the panel's run, it shows: its output scrolled)
+const built = { six: "" };
+const pagesTex = (n: number) =>
+  `\\documentclass{article}\n\\begin{document}\n${Array.from({ length: n }, (_, i) => `Page ${i + 1}.`).join("\n\\newpage\n")}\n\\end{document}\n`;
+test.beforeAll(() => {
+  if (!hasLatex) return;
+  built.six = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-preview-built-")));
+  fs.writeFileSync(path.join(built.six, "paper.tex"), pagesTex(6));
+  execFileSync("latexmk", ["-pdf", "-synctex=1", "-interaction=nonstopmode", "paper.tex"], {
+    cwd: built.six,
+    stdio: "ignore",
+  });
+});
+
 test("the preview comes back as it was left: its tab, its output's scroll, its PDF's page, a rebuilt PDF's too", async ({
   page,
   request,
 }) => {
   test.skip(!hasLatex, "no latexmk and synctex here");
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-preview-")));
-  const tex = (n: number) =>
-    `\\documentclass{article}\n\\begin{document}\n${Array.from({ length: n }, (_, i) => `Page ${i + 1}.`).join("\n\\newpage\n")}\n\\end{document}\n`;
+  const tex = pagesTex;
   fs.writeFileSync(path.join(repo, "paper.tex"), tex(5));
   execFileSync("git", ["init", "-q"], { cwd: repo });
   const { actor, sid, src } = await startEditor(page, repo);
@@ -270,7 +285,7 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
   await page.waitForTimeout(500);
   await away(() => {
     fs.writeFileSync(path.join(repo, "paper.tex"), tex(6));
-    execFileSync("latexmk", ["-pdf", "-interaction=nonstopmode", "paper.tex"], { cwd: repo, stdio: "ignore" });
+    for (const f of ["paper.pdf", "paper.synctex.gz"]) fs.copyFileSync(path.join(built.six, f), path.join(repo, f));
   });
   await expect.poll(inPdf(page, "app.pagesCount")).toBe(6);
   await expect.poll(place).toEqual([3, "1.5"]);
