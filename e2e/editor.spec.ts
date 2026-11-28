@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import * as galaxia from "./galaxia/test";
 import { appFrame, closePanel, expect, holdCalls, modKey, test } from "./galaxia/test";
 import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./galaxia/home";
 import {
@@ -16,18 +17,26 @@ import {
   editorPanel,
   endEditor,
   inPdf,
+  list,
+  listMenus,
   openFile,
   project,
   startEditor,
 } from "./latex-home";
 
+// The apps' frames in one process in Chrome (Galaxia's oneProcess): the editor closed by its row's card (endEditor's
+// closePanel) is a hover from the page into the Sidebar's frame -- the list, where Galaxia draws it -- and on to its
+// card's popup, which Playwright's pointer does not carry across processes. A Galaxia from before the Sidebar ships none,
+// and needs none: its list is the page's own.
+(galaxia as { oneProcess?: () => void }).oneProcess?.();
+
 test("the menu offers it once, with its agent: its box asks the folder and harness first", async ({ page }) => {
   await claudeRuns(page); // so the apps "with an agent" are offered at all
   await openActor(page, CLAUDE);
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = (await list(page)).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  const menu = page.locator(".row-menu[role=menu]");
+  const menu = (await listMenus(page)).locator(".row-menu[role=menu]");
   await expect(menu.getByText("LaTeX Editor…", { exact: true })).toHaveCount(1);
   await expect(menu.getByText("LaTeX Editor", { exact: true })).toHaveCount(0); // not also alone
   await page.keyboard.press("Escape");
@@ -136,7 +145,7 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
     Array.from({ length: 300 }, (_, i) => `x${i + 1} = ${i + 1}\n`).join(""),
   );
   const { actor, sid, src } = await startEditor(page, repo);
-  const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
+  const task = (await list(page)).locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
   const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "long.py" }).first().click();
   await expect(panel.locator(".cm-content")).toContainText("x1 = 1");
@@ -147,7 +156,7 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
   );
   await expect(panel.locator(".cm-line", { hasText: "x250 = 250" })).toBeVisible();
   await page.waitForTimeout(500); // its place kept (a moment after it moves)
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
+  await (await list(page)).locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
   await expect(editorPane(page)).toHaveCount(0);
   await task.click(); // back
   await expect(editorPane(page)).toHaveCount(1);
@@ -157,7 +166,7 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
     "(st => [st.doc.lineAt(st.selection.main.head).number, st.selection.main.head - st.doc.line(250).from])(ed.s.view.state)",
   );
   expect(at).toEqual([250, 3]);
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // away again, and the file deleted meanwhile
+  await (await list(page)).locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // away again, and the file deleted meanwhile
   await expect(editorPane(page)).toHaveCount(0);
   fs.rmSync(path.join(repo, "long.py"));
   await task.click(); // back: its folder alone, no error
@@ -177,12 +186,12 @@ test("left while typing in a LaTeX editor's file, the cursor is back where it wa
     Array.from({ length: 300 }, (_, i) => `x${i + 1} = ${i + 1}\n`).join(""),
   );
   const { actor, sid, src } = await startEditor(page, repo);
-  const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
+  const task = (await list(page)).locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
   const panel = editorPanel(page);
   const frame = () => appFrame(page, "latex")!;
   const line250 = () => frame().evaluate("ed.s.view.state.doc.line(250).text");
   const away = async () => {
-    await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
+    await (await list(page)).locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
     await expect(editorPane(page)).toHaveCount(0);
     await task.click(); // back
     await expect(editorPane(page)).toHaveCount(1);
@@ -250,10 +259,10 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
   fs.writeFileSync(path.join(repo, "paper.tex"), tex(5));
   execFileSync("git", ["init", "-q"], { cwd: repo });
   const { actor, sid, src } = await startEditor(page, repo);
-  const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
+  const task = (await list(page)).locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
   const panel = editorPanel(page);
   const away = async (meanwhile = () => {}) => {
-    await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
+    await (await list(page)).locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
     await expect(editorPane(page)).toHaveCount(0);
     meanwhile();
     await task.click(); // back
@@ -458,7 +467,7 @@ test("a broken LaTeX build lists its problems, each opening its file at its line
   fs.writeFileSync(path.join(repo, "sec", "one.tex"), "\\section{One}\nSome text, then \\alsobad here.\n");
   execFileSync("git", ["init", "-q"], { cwd: repo });
   const { actor, sid, src } = await startEditor(page, repo);
-  const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
+  const task = (await list(page)).locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
   const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "main.tex" }).first().click();
   await expect(panel.locator(".cm-content")).toHaveCount(1);
@@ -505,7 +514,7 @@ test("a broken LaTeX build lists its problems, each opening its file at its line
   await panel.locator(".pv-edge").hover(); // over a result, its head is tucked away above it until the pointer comes
   await tab.click();
   await page.waitForTimeout(500); // kept a moment after it moves
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
+  await (await list(page)).locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
   await expect(editorPane(page)).toHaveCount(0);
   await task.click();
   await expect(panel.locator(".ed-pv")).toBeVisible();

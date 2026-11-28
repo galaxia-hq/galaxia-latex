@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, FrameLocator, Page } from "@playwright/test";
 import { atEnd, closePanel, expect, streamsAsRequests } from "./galaxia/test";
 import { CLAUDE, openActor } from "./galaxia/home";
 
@@ -84,12 +84,18 @@ export async function openFile(page: Page, file: string) {
 /** Claude Code set up here, and only it -- whatever the machine has (CI: none) -- so what starts an actor is offered:
  * the home read by requests, which this route answers, its stream held back. Before the page opens. */
 export async function claudeRuns(page: Page) {
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  const runs = (home: { harnesses: string[]; harness_info: Record<string, object> }) => {
     home.harnesses = ["claude"];
     home.harness_info.claude = { ...home.harness_info.claude, runs: true };
-    await route.fulfill({ json: home });
+    return home;
+  };
+  await page.route("**/api/home", async (route) => {
+    await route.fulfill({ json: runs(await (await route.fetch()).json()) });
   });
+  // and the list's (the Sidebar's), which follows the home on its own connection -- a Galaxia from before it ships no
+  // such helper (galaxia/sidebar.ts), and its list reads the page's home
+  const sidebar = await import("./galaxia/sidebar").catch(() => null);
+  if (sidebar) await sidebar.sidebarHomeAs(page, runs);
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
 }
@@ -101,18 +107,19 @@ const started = new Set<string>(); // the actors of the apps started, not yet fo
 export async function startEditor(page: Page, repo: string) {
   await claudeRuns(page);
   await openActor(page, CLAUDE);
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = (await list(page)).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  await page.locator(".row-menu[role=menu]").getByText("LaTeX Editor…", { exact: true }).click();
-  const box = page.locator(".start-box[role=dialog]", { hasText: "New LaTeX Editor" });
+  await (await listMenus(page)).locator(".row-menu[role=menu]").getByText("LaTeX Editor…", { exact: true }).click();
+  const box = (await listMenus(page)).locator(".start-box[role=dialog]", { hasText: "New LaTeX Editor" });
   await box.locator("input").fill(repo);
   await box.locator("button.go").first().click();
   await expect(editorPane(page)).toHaveCount(1);
   // the app and its actor, one task (the dashboard's task_links.py): the task's row shown, the app's mark among its
   // faces; its actor, the one attached to the app's instance
-  const actor = page.locator("#agents .agent.task:has(> .a-main[aria-current=true])");
-  await expect(actor.locator(".t-faces img.t-app")).toHaveAttribute("src", "/apps/mark/latex.svg");
+  const actor = (await list(page)).locator("#agents .agent.task:has(> .a-main[aria-current=true])");
+  const mark = /^(https?:\/\/[^/]+)?\/apps\/mark\/latex\.svg$/; // (the Sidebar's frame, of an origin of its own: the whole address)
+  await expect(actor.locator(".t-faces img.t-app")).toHaveAttribute("src", mark);
   await expect(actor.locator(".t-faces .t-face")).toHaveCount(1);
   const src = new URL((await editorPane(page).locator("iframe").getAttribute("src")) || "");
   const listed = await (await page.request.get(`/api/apps?gatherer=${src.searchParams.get("gatherer")}`)).json();
@@ -137,4 +144,17 @@ export async function endEditor(page: Page, request: APIRequestContext, sid: str
   const discarded = await request.post("/api/discard", { data: { session_id: sid } });
   expect(discarded.ok(), await discarded.text()).toBe(true);
   started.delete(sid);
+}
+
+const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
+/** The list of actors where Galaxia draws it: the Sidebar's frame, in the list's column -- or, a Galaxia from before it,
+ * the page itself. */
+export async function list(page: Page): Promise<Page | FrameLocator> {
+  return (await page.locator(SIDEBAR).count()) ? page.frameLocator(SIDEBAR) : page;
+}
+/** Where the list's menus and boxes open: the Sidebar's popup (its page, once placed), or the page itself. */
+export async function listMenus(page: Page): Promise<Page | FrameLocator> {
+  return (await page.locator(SIDEBAR).count())
+    ? page.locator(".app-popup[data-app=sidebar]:not(.waiting):not(.placing):not(.grow)").frameLocator("iframe")
+    : page;
 }
