@@ -243,7 +243,7 @@ class ServedTest(ServedBase):
         csp = " ".join(v for k, v in headers.items() if k.lower() == "content-security-policy")
         self.assertIn("sandbox", csp)                                      # a page it shows: no script of the panel's
         self.assertIn("frame-ancestors 'self'", csp)
-        self.assertEqual(self.at_app(f"/api/preview/files/{about['token']}/..%2F..%2Fhome%2Fplatform.db?{q}")[0], 403)
+        self.assertEqual(self.at_app(f"/api/preview/files/{about['token']}/..%2F..%2Fhome%2Fgalaxia.db?{q}")[0], 403)
         self.assertEqual(self.at_app(f"/api/preview/files/{'0' * 16}/out.svg?{q}")[0], 404)
 
     def test_its_panel_its_page_s_helpers_and_the_editor_bundle(self):
