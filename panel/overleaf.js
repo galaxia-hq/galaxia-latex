@@ -169,7 +169,7 @@ function olChipButton(p, under, rows) {
 }
 
 // ---- the card a person's initials show on hover: drawn in the page, not the browser's own tooltip (which a page
-// shown as a screencast, as the dashboard's Browser shows one, never draws)
+// shown as a screencast, as the platform's Browser shows one, never draws)
 // "1:19 PM (2 min ago)", or "Nov 23, 1:19 PM (…)" for another day.
 function olWhen(at) {
   const d = new Date(at * 1000), today = d.toDateString() === new Date().toDateString();

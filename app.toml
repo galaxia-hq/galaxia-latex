@@ -17,7 +17,7 @@ access = "task"
 mark = "mark.svg"
 replaces = ["editor"]
 galaxia = "1.2"
-instructions = """You work with the user's LaTeX editor, in the dashboard: it edits the files of a folder (a paper's) live,
+instructions = """You work with the user's LaTeX editor, in the platform: it edits the files of a folder (a paper's) live,
 the user and you together. Change files with its tools -- latex_read, latex_edit (old_string -> new_string, as your own
 Edit), latex_write (a whole file) -- not your own edit tools or shell commands: they work on any file, and a file the user
 has open is changed there, as its mode says. Live (the default): your change shows to the user as it lands and is written

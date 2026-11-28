@@ -204,7 +204,7 @@ export function edPreviewShown(on) {
   edHead();
 }
 // Another file opened, or a place in one asked for: the text shown again (not the panel's own file opened again as it
-// is drawn, or as the dashboard restarted: the same file).
+// is drawn, or as the platform restarted: the same file).
 function edTextOpening(path, asked) {
   if (ed.folded && (asked || path !== ed.folded.file)) edFoldText(false);
 }

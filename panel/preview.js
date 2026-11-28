@@ -444,7 +444,7 @@ function pvMake(g, root) {
   }
 
   // ---- a PDF, in pdf.js's viewer (the LaTeX editor's, fileedit's: edPdfViewer): one viewer kept from run to run, each
-  // new build opened where the user was; in the dashboard's colours; its own scripts not run; its sidebar closed on load.
+  // new build opened where the user was; in the platform's colours; its own scripts not run; its sidebar closed on load.
   const viewer = edPdfViewer;
   // `rel`: the PDF's path in the project -- shown first in this panel, it opens where it was left, if it was this PDF:
   // the viewer's own open parameters (#page=3&zoom=150,40,700), which it takes over its history of this very build.
@@ -519,7 +519,7 @@ function pvMake(g, root) {
       const asks = /synctex/i.test((pv.about.preview && pv.about.preview.command) || "");
       said = { "no-synctex": asks ? "This PDF has no SyncTeX data yet because latexmk had nothing to rebuild. Change the source or delete the PDF, then run again."
           : "This PDF has no SyncTeX data. Add -synctex=1 to the preview's command (Edit), then run again.",
-        "no-tool": "SyncTeX needs the synctex tool on the dashboard's machine.",
+        "no-tool": "SyncTeX needs the synctex tool on the platform's machine.",
         "no-match": "SyncTeX found no match for that spot." }[got.reason] || `SyncTeX: ${got.reason}`;
     } catch (e) { said = e.message; }
     pv.err = said; draw();

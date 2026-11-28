@@ -27,18 +27,18 @@ pnpm through corepack):
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install "galaxia[dashboard] @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e "../Galaxia[dashboard]"
+pip install "galaxia[platform] @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e "../Galaxia[platform]"
 pip install -e .                                # galaxia-fileedit with it, at the tag pyproject.toml pins
 corepack pnpm install --frozen-lockfile
 corepack pnpm exec playwright install chromium firefox webkit
 ```
 
-Galaxia installed with `-e` from a checkout builds its dashboard's page when the dashboard first starts; build it once
+Galaxia installed with `-e` from a checkout builds its platform's page when the platform first starts; build it once
 before the browser tests: `python -m application_layer.server.page_build`. Its file editing is
 [galaxia-fileedit](https://github.com/szeighami/galaxia-fileedit)'s, a library at a tag (pyproject.toml), fetched from
 its private repository with your git access to GitHub; to change the two together, install a clone of it over the tag:
-`pip install -e ../galaxia-fileedit`. To try the app in a dashboard of your own, add the folder holding this one to
-`AG_APPS_PATH` and restart the dashboard.
+`pip install -e ../galaxia-fileedit`. To try the app in a platform of your own, add the folder holding this one to
+`AG_APPS_PATH` and restart the platform.
 
 ## Test
 
@@ -52,7 +52,7 @@ python -m application_layer.testing.lint_panels --served \
 corepack pnpm e2e                                                              # its browser tests: Chromium, Firefox, WebKit
 ```
 
-`corepack pnpm e2e --project=firefox` runs one engine; `GALAXIA_E2E_PORT` sets the test dashboard's port.
+`corepack pnpm e2e --project=firefox` runs one engine; `GALAXIA_E2E_PORT` sets the test platform's port.
 
 ## CI
 

@@ -1,6 +1,6 @@
 """The LaTeX editor's preview runs (backend.py): a project's preview run in a checkout, its output kept and followed, what it
-shows found and served, and SyncTeX between a PDF it shows and its source. Ported from the dashboard's own preview
-(ag_dashboard/preview.py, then the Preview app, then the Editor's); nothing of the dashboard is imported.
+shows found and served, and SyncTeX between a PDF it shows and its source. Ported from the platform's own preview
+(ag_dashboard/preview.py, then the Preview app, then the Editor's); nothing of the platform is imported.
 
     place(path)              (key, checkout) of a file or folder: its git repository (a worktree's: its repository's,
                              which its worktrees share) and the checkout holding it; in no repository, its folder
@@ -78,8 +78,8 @@ TEX_INPUT = re.compile(r"^[^%\n]*?\\(?:input|include|subfile)[ \t]*\{[ \t]*([^}]
 TEX_HEAD = 65_536           # the most bytes of a .tex file looked at
 TEX_MANY = 200              # the most .tex files of a folder looked at
 TEX_LOG = 32_000_000        # the largest TeX log read for its problems
-#: The environment a run is not given: what says the dashboard runs inside an agent's session.
-NOT_PASSED = re.compile(r"^(CLAUDECODE|CLAUDE_CODE_.*|CODEX_.*|AG_ACTOR|AG_DASHBOARD)$")
+#: The environment a run is not given: what says the platform runs inside an agent's session.
+NOT_PASSED = re.compile(r"^(CLAUDECODE|CLAUDE_CODE_.*|CODEX_.*|AG_ACTOR|AG_PLATFORM)$")
 
 
 class PreviewError(ValueError):

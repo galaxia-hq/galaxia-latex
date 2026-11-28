@@ -1,6 +1,6 @@
 // The LaTeX editor (its file editing galaxia-fileedit's), set up as the Browser and DocWriter are: started from a
 // gatherer's "+ ⋯" menu on a folder, with an actor of its own below it; its panel in the top row under the head the
-// dashboard draws over every app's; opened on a file by a link to it too, the file edited there and saved to disk;
+// platform draws over every app's; opened on a file by a link to it too, the file edited there and saved to disk;
 // beside the file, the project's preview, run by Execute and shown in a column of its own, a source's place sent back
 // to the file; and its actor's change, made with its tools, as its mode says (Review: a proposal there, accepted). The
 // project is one the test makes, a git repository with a script that draws an SVG.

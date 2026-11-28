@@ -115,7 +115,7 @@ export async function startEditor(page: Page, repo: string) {
   await box.locator("input").fill(repo);
   await box.locator("button.go").first().click();
   await expect(editorPane(page)).toHaveCount(1);
-  // the app and its actor, one task (the dashboard's task_links.py): the task's row shown, the app's mark among its
+  // the app and its actor, one task (the platform's task_links.py): the task's row shown, the app's mark among its
   // faces; its actor, the one attached to the app's instance
   const actor = (await list(page)).locator("#agents .agent.task:has(> .a-main[aria-current=true])");
   const mark = /^(https?:\/\/[^/]+)?\/apps\/mark\/latex\.svg$/; // (the Sidebar's frame, of an origin of its own: the whole address)

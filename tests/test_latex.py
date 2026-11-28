@@ -4,7 +4,7 @@ a folder, its tools its attached actor's -- its panel and its routes over Galaxi
 Execute runs in the checkout of the file open, and what it makes -- kept as its events (each project's by its
 repository, shared by the gatherer's LaTeX editors), set by the user (its panel) or an agent (its tools; from its shell,
 `ag apps call latex_preview_<...>`), an agent's command run only once the user lets it; its runs told to its panels,
-its files served on its own origin. Its backend alone against the fake Galaxia (AppTest); through a dashboard with it
+its files served on its own origin. Its backend alone against the fake Galaxia (AppTest); through a platform with it
 installed (ServedTest, EditToolsTest): its panel and what it serves, its agent's tools as the gateway calls them, a file
 open in its panel (its own connection: application_layer.testing's Panel) and changed as its mode says."""
 import json
@@ -19,7 +19,7 @@ from unittest import mock
 
 from latexhome import APP, CHAPTER, LOG, faked, free_port, git, project
 
-from application_layer.testing import Dashboard, HomeBase, Panel
+from application_layer.testing import Platform, HomeBase, Panel
 from galaxia_app.links import FILE_FORM
 from galaxia_app.manifest import load
 
@@ -64,8 +64,8 @@ class AppBase(unittest.TestCase):
     def new_fake(self, rows=None, instances=None):
         fake, latex = faked(self)
         if rows is not None:                             # what another Galaxia kept: its events, its instances
-            fake.dashboard.rows.extend(rows)
-            fake.dashboard.instances.update(instances or {})
+            fake.platform.rows.extend(rows)
+            fake.platform.instances.update(instances or {})
         return fake, latex
 
     def call(self, tool, args, channel=None, fake=None):
@@ -193,14 +193,14 @@ class AppTest(AppBase):
 
 
 class ServedBase(HomeBase):
-    """The LaTeX editor through a dashboard with it installed (its backend its own process): the project in the
+    """The LaTeX editor through a platform with it installed (its backend its own process): the project in the
     test's home's folder, an instance on it."""
 
     def setUp(self):
         super().setUp()
         self.root = os.path.realpath(self.tmp.name)
         self.repo, self.plot = project(self.root)
-        self.d = Dashboard(apps=[APP]).within(self)
+        self.d = Platform(apps=[APP]).within(self)
         self.inst = self.d.open("latex", "g", self.repo)
         self.origin = self.d.origin("latex")
 
@@ -243,7 +243,7 @@ class ServedTest(ServedBase):
         csp = " ".join(v for k, v in headers.items() if k.lower() == "content-security-policy")
         self.assertIn("sandbox", csp)                                      # a page it shows: no script of the panel's
         self.assertIn("frame-ancestors 'self'", csp)
-        self.assertEqual(self.at_app(f"/api/preview/files/{about['token']}/..%2F..%2Fhome%2Fdashboard.db?{q}")[0], 403)
+        self.assertEqual(self.at_app(f"/api/preview/files/{about['token']}/..%2F..%2Fhome%2Fplatform.db?{q}")[0], 403)
         self.assertEqual(self.at_app(f"/api/preview/files/{'0' * 16}/out.svg?{q}")[0], 404)
 
     def test_its_panel_its_page_s_helpers_and_the_editor_bundle(self):
@@ -253,7 +253,7 @@ class ServedTest(ServedBase):
         self.assertEqual(status, 200)
         for script in (b'src="/_galaxia/galaxia.js"', b'<script type="module" src="latex.js">'):   # its module, after
             self.assertIn(script, raw)                                                            # the kit
-        self.assertNotIn(b"/_ag/", raw)                                   # nothing of the dashboard's old paths
+        self.assertNotIn(b"/_ag/", raw)                                   # nothing of the platform's old paths
         for lib, says in (("marked.min.js", b"marked"), ("purify.min.js", b"DOMPurify")):   # its own: a preview's Markdown
             self.assertIn(f'src="vendor/{lib}"'.encode(), raw)
             status, _, got = self.at_app(f"/vendor/{lib}")
@@ -275,7 +275,7 @@ class ServedTest(ServedBase):
         status, _, raw = self.at_app("/api/fileedit/vendor/editor.js")
         self.assertEqual(status, 200)
         self.assertIn(b"agEditor", raw)
-        self.assertIn(b"hlLines", raw)                                    # the dashboard's highlighter, in its bundle
+        self.assertIn(b"hlLines", raw)                                    # the platform's highlighter, in its bundle
 
     def test_an_agent_sets_shows_and_runs_it(self):
         """As its agent calls its tools (the gateway's call; from its shell, `ag apps call latex_preview_<op>`, the

@@ -1,7 +1,7 @@
-// The LaTeX editor's browser tests, as an app's own repository runs them (application_layer/testing/README.md): a dashboard of
+// The LaTeX editor's browser tests, as an app's own repository runs them (application_layer/testing/README.md): a platform of
 // an installed Galaxia, on its test home, with this folder installed as an app and no other (`serve --app .`), and
 // Galaxia's Playwright helpers linked in at e2e/galaxia (`e2e_path --link`). GALAXIA_PYTHON: the Python Galaxia is
-// installed in (default python3); GALAXIA_E2E_PORT: the dashboard's port.
+// installed in (default python3); GALAXIA_E2E_PORT: the platform's port.
 import { defineConfig, devices } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
@@ -24,7 +24,7 @@ const USE = {
 
 export default defineConfig({
   testDir: "e2e",
-  workers: 1, // one dashboard, one home
+  workers: 1, // one platform, one home
   projects: [
     {
       name: "chromium",

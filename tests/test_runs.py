@@ -128,7 +128,7 @@ class RunTest(RunsBase):
 
     def test_closed_it_waits_for_a_run_s_end_to_be_told(self):
         """A run over, its `ended` may still be being told -- a host writes it in the home -- when the Editor is closed:
-        `close` waits for it, so nothing of a run comes after (a test's home removed, the dashboard stopped)."""
+        `close` waits for it, so nothing of a run comes after (a test's home removed, the platform stopped)."""
         heard = []
 
         def tell(run, name, value):
