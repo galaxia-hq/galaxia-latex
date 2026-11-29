@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { APIRequestContext, FrameLocator, Page } from "@playwright/test";
-import { atEnd, closePanel, expect, streamsAsRequests } from "./galaxia/test";
+import { atEnd, closePanel, expect } from "./galaxia/test";
 import { CLAUDE, openActor } from "./galaxia/home";
 
 export const editorPane = (page: Page) => page.locator("#top-row > .app-pane[data-app=latex]");
@@ -95,21 +95,36 @@ async function opensAt(page: Page, folder: () => string | undefined) {
 }
 
 /** Claude Code set up here, and only it -- whatever the machine has (CI: none) -- so what starts an actor is offered:
- * the home read by requests, which this route answers, its stream held back. Before the page opens. */
+ * in the home the page follows, held still from its first. Before the page opens. */
 export async function claudeRuns(page: Page) {
   const runs = (home: { harnesses: string[]; harness_info: Record<string, object> }) => {
     home.harnesses = ["claude"];
     home.harness_info.claude = { ...home.harness_info.claude, runs: true };
     return home;
   };
-  await page.route("**/api/home", async (route) => {
-    await route.fulfill({ json: runs(await (await route.fetch()).json()) });
-  });
+  await homeAs(page, runs);
   // and the list's (the Sidebar's), which follows the home on its own connection -- a Galaxia from before it ships no
   // such helper (galaxia/sidebar.ts), and its list reads the page's home
   const sidebar = await import("./galaxia/sidebar").catch(() => null);
   if (sidebar) await sidebar.sidebarHomeAs(page, runs);
-  await streamsAsRequests(page);
+}
+
+/** A home as a test changes it: JSON, read as it comes. */
+type Home = ReturnType<typeof JSON.parse>;
+/** The home the page follows as `change` makes it, held still from its first, as a load reads it: on the page's own
+ * connection (the system tier's home.watch: Galaxia's shipped pageHomeAs) -- or, a Galaxia from before it ships one
+ * (galaxia/connection.ts), its GET /api/home, its streams held back. */
+async function homeAs(page: Page, change: (home: Home) => Home) {
+  type Connection = {
+    pageHomeAs?: (page: Page, change: (home: Home) => Home, o: { still: boolean }) => Promise<unknown>;
+  };
+  const connection = (await import("./galaxia/connection").catch(() => null)) as Connection | null;
+  if (connection?.pageHomeAs) return void (await connection.pageHomeAs(page, change, { still: true }));
+  await page.route("**/api/home", async (route) => {
+    await route.fulfill({ json: change(await (await route.fetch()).json()) });
+  });
+  const galaxia = (await import("./galaxia/test")) as unknown as { streamsAsRequests: (page: Page) => Promise<void> };
+  await galaxia.streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
 }
 
