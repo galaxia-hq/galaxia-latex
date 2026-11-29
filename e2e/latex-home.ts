@@ -66,11 +66,7 @@ const folderOf = new WeakMap<Page, string>(); // the folder a LaTeX editor the p
  * file's folder: the test home's actors work in a folder that is not there (a link of theirs names none), so the
  * page's open of one is given the file's. */
 export async function openFile(page: Page, file: string) {
-  if (!folderOf.has(page))
-    await page.route("**/api/apps/open", async (route) => {
-      const b = route.request().postDataJSON() as { folder?: string | null };
-      await route.continue({ postData: JSON.stringify({ ...b, folder: b.folder || folderOf.get(page) }) });
-    });
+  if (!folderOf.has(page)) await opensAt(page, () => folderOf.get(page));
   folderOf.set(page, path.dirname(file));
   const n = ++links;
   const link = await says(page, `said-${n}`, `[${path.basename(file)}](ag://latex/file${file})`);
@@ -79,6 +75,23 @@ export async function openFile(page: Page, file: string) {
   await expect(editorPanel(page).locator(".ed-head .ed-path")).toContainText(path.basename(file));
   await expect(editorPanel(page).locator(".cm-content")).toHaveCount(1);
   await page.locator(`#said-${n}`).evaluate((el) => el.remove());
+}
+
+/** The page's opens of a LaTeX editor that name no folder given `folder()`'s: on the page's own connection (the system
+ * tier's apps.open: Galaxia's shipped opensAs) -- or, a Galaxia from before it ships one (galaxia/connection.ts), its
+ * POST /api/apps/open. */
+async function opensAt(page: Page, folder: () => string | undefined) {
+  const connection = await import("./galaxia/connection").catch(() => null);
+  if (connection)
+    return connection.opensAs(page, (args, go) => {
+      if (args.app !== "latex" || args.folder) return false;
+      go.pass({ ...args, folder: folder() });
+      return true;
+    });
+  await page.route("**/api/apps/open", async (route) => {
+    const b = route.request().postDataJSON() as { folder?: string | null };
+    await route.continue({ postData: JSON.stringify({ ...b, folder: b.folder || folder() }) });
+  });
 }
 
 /** Claude Code set up here, and only it -- whatever the machine has (CI: none) -- so what starts an actor is offered:
