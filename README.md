@@ -71,12 +71,4 @@ turns its URL into SSH for the run):
    galaxia_fileedit_deploy_key`), its `.pub` a read-only deploy key there, its private key here as the secret
    `GALAXIA_FILEEDIT_DEPLOY_KEY`.
 
-Galaxia depends on ag (szeighami/ag, private too), which pip fetches over SSH as Galaxia is installed, so CI
-has a deploy key of it as well, the same way:
-
-5. `ssh-keygen -t ed25519 -N "" -C galaxia-latex-ag-ci -f ag_deploy_key`
-6. In szeighami/ag, Settings > Deploy keys: add `ag_deploy_key.pub`, read-only.
-7. Here, Settings > Secrets and variables > Actions: a secret `AG_DEPLOY_KEY` holding `ag_deploy_key` (the private
-   key). Then delete both files.
-
-With any of the three secrets missing, a run says so in a notice and runs no tests.
+With either secret missing, a run says so in a notice and runs no tests.
