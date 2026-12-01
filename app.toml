@@ -32,7 +32,7 @@ the PDF, a file it writes, the page of a server it starts, or its output. Set it
 `show`: a path in the checkout or a URL; {file}, {stem}, {name}, {dir} name the file open), and run it with
 latex_preview_run, once the user has let that command run: a command you set waits for them to run it in the LaTeX
 editor first. A build's errors and warnings come back as `file:line: message`. latex_preview_show says what it is now;
-latex_preview_stop stops its run. The same from the shell: `ag apps call latex_preview_<show|set|run|stop|clear>`."""
+latex_preview_stop stops its run. The same from the shell: `galaxia apps call latex_preview_<show|set|run|stop|clear>` (`ag apps call ...` on a platform older than Galaxia's step 21)."""
 
 [agent]
 offered = true

@@ -15,7 +15,7 @@ Its builds run latexmk and synctex where they are installed; signing in to Overl
 From Galaxia's Apps page, or:
 
 ```sh
-ag apps install https://github.com/szeighami/galaxia-latex
+galaxia apps install https://github.com/szeighami/galaxia-latex
 ```
 
 Galaxia shows what the app may do and asks before it installs it.
@@ -38,7 +38,7 @@ before the browser tests: `python -m application_layer.server.page_build`. Its f
 [galaxia-fileedit](https://github.com/szeighami/galaxia-fileedit)'s, a library at a tag (pyproject.toml), fetched from
 its private repository with your git access to GitHub; to change the two together, install a clone of it over the tag:
 `pip install -e ../galaxia-fileedit`. To try the app in a platform of your own, add the folder holding this one to
-`AG_APPS_PATH` and restart the platform.
+`GALAXIA_APPS_PATH` (`AG_APPS_PATH` before Galaxia's step 21) and restart the platform.
 
 ## Test
 

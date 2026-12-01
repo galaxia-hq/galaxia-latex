@@ -38,7 +38,8 @@ class ManifestTest(unittest.TestCase):
         self.assertTrue(latex.capabilities.docs and latex.capabilities.message_actors and latex.capabilities.actors)
         self.assertNotIn("editor_", latex.instructions)
         self.assertIn("latex_preview_set", latex.instructions)              # its own instructions say how it is run,
-        self.assertIn("ag apps call latex_preview_", latex.instructions)    # from the shell too
+        self.assertIn("galaxia apps call latex_preview_", latex.instructions)    # from the shell too
+        self.assertIn("ag apps call", latex.instructions)                          # (on a platform before step 21)
         self.assertNotIn("ag preview", latex.instructions)
         self.assertEqual(latex.backend.command, ("python", "-m", "galaxia_latex.backend"))   # a program of its own
 

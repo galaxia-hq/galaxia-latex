@@ -169,11 +169,14 @@ class RunTest(RunsBase):
             self.runs.start(self.repo, self.repo, "", "../elsewhere.html", None, "")
 
     def test_a_run_is_not_given_the_agent_session_it_was_started_from(self):
-        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "x", "AG_ACTOR": "y", "KEEP_ME": "1",
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "x", "AG_ACTOR": "y", "GALAXIA_AGENT": "y",
+                                          "GALAXIA_PLATFORM": "http://127.0.0.1:1", "KEEP_ME": "1",
                                           "ANTHROPIC_BASE_URL": "http://127.0.0.1:4122/h/live"}):
             env = R.run_env()
         self.assertNotIn("CLAUDE_CODE_SESSION_ID", env)
         self.assertNotIn("AG_ACTOR", env)
+        self.assertNotIn("GALAXIA_AGENT", env)                 # (an agent's, since Galaxia's step 21)
+        self.assertNotIn("GALAXIA_PLATFORM", env)
         self.assertNotIn("ANTHROPIC_BASE_URL", env)
         self.assertEqual(env["KEEP_ME"], "1")
 

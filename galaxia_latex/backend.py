@@ -1,7 +1,7 @@
 """The LaTeX editor (app.toml): a paper's files edited live, with the actors (galaxia-fileedit's FileEdit, its panel's
 code and its agents' file tools), and beside them the project's build -- its preview (runs.py): a command run in the
 checkout (latexmk on the main .tex, guessed until one is set), set by the user in the panel or by an agent with its
-tools (from the shell too: `ag apps call latex_preview_<...>`), run by either, and what it makes. A plain program, run
+tools (from the shell too: `galaxia apps call latex_preview_<...>`), run by either, and what it makes. A plain program, run
 as its manifest says (`python -m galaxia_latex.backend`): `setup(galaxia)` makes its FileEdit and its `Latex` (the
 preview's and Overleaf's state), and registers their tools and routes. Its own panel requests, beside FileEdit's, a
 route each:
@@ -329,8 +329,9 @@ class Latex:
         key, checkout = self.place(here, path)
         row = self.shown(self.row(here, key))
         if row is None:
-            raise R.PreviewError(f"no build is set for {key}: set one (latex_preview_set; from the shell, `ag apps "
-                                 f"call latex_preview_set`), or in the LaTeX editor")
+            raise R.PreviewError(f"no build is set for {key}: set one (latex_preview_set; from the shell, `galaxia "
+                                 f"apps call latex_preview_set`, or `ag apps call ...` on an older platform), or in the "
+                                 f"LaTeX editor")
         if row["needs_ok"]:
             if by != USER:
                 who = "the user" if row["set_by"] == USER else f"actor {row['set_by']}"
