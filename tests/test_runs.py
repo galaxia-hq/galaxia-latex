@@ -126,6 +126,10 @@ class RunTest(RunsBase):
         r = self.run_now("echo half; exit 3")
         self.assertEqual((r.state, r.code, r.text()), ("failed", 3, "half\n"))
 
+    def test_a_run_is_told_the_file_open_and_its_checkout(self):
+        r = self.run_now('echo "$GALAXIA_PREVIEW_FILE|$GALAXIA_PREVIEW_CHECKOUT"', file=self.plot)
+        self.assertEqual((r.state, r.text()), ("done", f"{self.plot}|{self.repo}\n"))
+
     def test_closed_it_waits_for_a_run_s_end_to_be_told(self):
         """A run over, its `ended` may still be being told -- a host writes it in the home -- when the Editor is closed:
         `close` waits for it, so nothing of a run comes after (a test's home removed, the platform stopped)."""
@@ -169,13 +173,12 @@ class RunTest(RunsBase):
             self.runs.start(self.repo, self.repo, "", "../elsewhere.html", None, "")
 
     def test_a_run_is_not_given_the_agent_session_it_was_started_from(self):
-        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "x", "AG_ACTOR": "y", "GALAXIA_AGENT": "y",
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "x", "GALAXIA_AGENT": "y",
                                           "GALAXIA_PLATFORM": "http://127.0.0.1:1", "KEEP_ME": "1",
                                           "ANTHROPIC_BASE_URL": "http://127.0.0.1:4122/h/live"}):
             env = R.run_env()
         self.assertNotIn("CLAUDE_CODE_SESSION_ID", env)
-        self.assertNotIn("AG_ACTOR", env)
-        self.assertNotIn("GALAXIA_AGENT", env)                 # (an agent's, since Galaxia's step 21)
+        self.assertNotIn("GALAXIA_AGENT", env)                 # an agent's
         self.assertNotIn("GALAXIA_PLATFORM", env)
         self.assertNotIn("ANTHROPIC_BASE_URL", env)
         self.assertEqual(env["KEEP_ME"], "1")

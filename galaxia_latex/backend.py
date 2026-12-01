@@ -330,8 +330,7 @@ class Latex:
         row = self.shown(self.row(here, key))
         if row is None:
             raise R.PreviewError(f"no build is set for {key}: set one (latex_preview_set; from the shell, `galaxia "
-                                 f"apps call latex_preview_set`, or `ag apps call ...` on an older platform), or in the "
-                                 f"LaTeX editor")
+                                 f"apps call latex_preview_set`), or in the LaTeX editor")
         if row["needs_ok"]:
             if by != USER:
                 who = "the user" if row["set_by"] == USER else f"actor {row['set_by']}"

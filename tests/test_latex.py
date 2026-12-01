@@ -1,12 +1,12 @@
-"""The LaTeX editor app (app.toml, backend.py): set up as the Browser and DocWriter are -- one per LaTeX editor started, on
-a folder, its tools its attached actor's -- its panel and its routes over Galaxia's files shared live
-(galaxia-fileedit, whose own tests are that library's), and each git project's preview beside the file -- the command its
-Execute runs in the checkout of the file open, and what it makes -- kept as its events (each project's by its
+"""The LaTeX editor app (app.toml, backend.py): set up as the Browser and DocWriter are -- one per LaTeX editor started,
+on a folder, its tools its attached actor's -- its panel and its routes over Galaxia's files shared live
+(galaxia-fileedit, whose own tests are that library's), and each git project's preview beside the file -- the command
+its Execute runs in the checkout of the file open, and what it makes -- kept as its events (each project's by its
 repository, shared by the gatherer's LaTeX editors), set by the user (its panel) or an agent (its tools; from its shell,
-`ag apps call latex_preview_<...>`), an agent's command run only once the user lets it; its runs told to its panels,
-its files served on its own origin. Its backend alone against the fake Galaxia (AppTest); through a platform with it
-installed (ServedTest, EditToolsTest): its panel and what it serves, its agent's tools as the gateway calls them, a file
-open in its panel (its own connection: application_layer.testing's Panel) and changed as its mode says."""
+`galaxia apps call latex_preview_<...>`), an agent's command run only once the user lets it; its runs told to its
+panels, its files served on its own origin. Its backend alone against the fake Galaxia (AppTest); through a platform
+with it installed (ServedTest, EditToolsTest): its panel and what it serves, its agent's tools as the gateway calls
+them, a file open in its panel (its own connection: application_layer.testing's Panel) and changed as its mode says."""
 import json
 import os
 import shutil
@@ -39,8 +39,7 @@ class ManifestTest(unittest.TestCase):
         self.assertNotIn("editor_", latex.instructions)
         self.assertIn("latex_preview_set", latex.instructions)              # its own instructions say how it is run,
         self.assertIn("galaxia apps call latex_preview_", latex.instructions)    # from the shell too
-        self.assertIn("ag apps call", latex.instructions)                          # (on a platform before step 21)
-        self.assertNotIn("ag preview", latex.instructions)
+        self.assertNotIn("`ag ", latex.instructions)                              # and no command but `galaxia`
         self.assertEqual(latex.backend.command, ("python", "-m", "galaxia_latex.backend"))   # a program of its own
 
     def test_a_link_opens_a_file_by_its_absolute_path(self):
@@ -279,7 +278,7 @@ class ServedTest(ServedBase):
         self.assertIn(b"hlLines", raw)                                    # the platform's highlighter, in its bundle
 
     def test_an_agent_sets_shows_and_runs_it(self):
-        """As its agent calls its tools (the gateway's call; from its shell, `ag apps call latex_preview_<op>`, the
+        """As its agent calls its tools (the gateway's call; from its shell, `galaxia apps call latex_preview_<op>`, the
         same): an agent's command waits for the user to let it run; its run's problems as lines."""
         self.d.in_task(self.inst, "c1")                          # its LaTeX editor's actor
         show = lambda: json.loads(self.tool("latex_preview_show", {"path": self.repo}))   # noqa: E731
