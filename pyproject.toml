@@ -13,7 +13,7 @@ name = "galaxia-latex"
 version = "1"
 description = "edit a paper's LaTeX live with your actors, build it and see the PDF"
 requires-python = ">=3.11"
-dependencies = ["galaxia-fileedit @ git+https://github.com/szeighami/galaxia-fileedit@v0.1.2"]
+dependencies = ["galaxia-fileedit @ git+https://github.com/szeighami/galaxia-fileedit@v0.2.0"]
 
 [tool.setuptools]
 packages = ["galaxia_latex"]

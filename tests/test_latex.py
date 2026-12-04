@@ -325,12 +325,21 @@ class EditToolsTest(ServedBase):
                 if e["payload"].get("stream") != "Apps"]
 
     def state(self):
-        """The open file's state as its streams send it (docs.state), asked over its panel's connection."""
-        return self.panel.call("docs.state", {"path": self.plot, "root": self.repo})["value"]
+        """The open file's state as its streams send it (its backend's edit/state: galaxia-fileedit's live
+        documents)."""
+        where = urllib.parse.urlencode({"path": self.plot, "root": self.repo})
+        status, _, raw = self.at_app(f"/api/edit/state?{self.q}&{where}")
+        got = json.loads(raw)
+        self.assertEqual(status, 200, got)
+        return got
 
     def view(self):
-        """The open file's text (docs.view), asked over its panel's connection."""
-        return self.panel.call("docs.view", {"path": self.plot, "root": self.repo})["value"]
+        """The open file's text (its backend's edit/view)."""
+        where = urllib.parse.urlencode({"path": self.plot, "root": self.repo})
+        status, _, raw = self.at_app(f"/api/edit/view?{self.q}&{where}")
+        got = json.loads(raw)
+        self.assertEqual(status, 200, got)
+        return got["text"]
 
     def post(self, path, body, panel=None):
         status, _, raw = self.at_app(f"/api/{path}?{self.q}", "POST", body, panel=panel)
@@ -343,12 +352,15 @@ class EditToolsTest(ServedBase):
             return fh.read()
 
     def opened(self):
-        """The file open in its panel: over the panel's own connection (docs.open), and its backend told (edit/opened),
-        as its panel does -- the panel kept open till the test ends."""
+        """The file open in its panel: its stream from its backend (edit/open, over the panel's own connection:
+        requests.stream), and its backend told (edit/opened), as its panel does -- the panel kept open till the test
+        ends."""
         panel = Panel(self.d, "latex", self.inst)
         self.addCleanup(panel.close)
-        stream = panel.call("docs.open", {"path": self.plot, "root": self.repo, "client": 1, "hold": "zone"})["stream"]
-        panel.item(stream, "init")
+        stream = panel.call("requests.stream", {"path": "edit/open", "query": {
+            "path": self.plot, "root": self.repo, "client": 1, "hold": "zone"}})["stream"]
+        while (panel.item(stream).get("head") or {}).get("name") != "init":   # its frames {head: {name, value}, data}
+            pass
         self.post("edit/opened", {"path": self.plot, "root": self.repo}, panel=panel)   # the panel its request names
         self.panel = panel
         return panel
@@ -467,7 +479,7 @@ class EditToolsTest(ServedBase):
         self.assertEqual((status, json.loads(raw)["on_disk"]), (200, "zone"))   # the default
         self.assertEqual(self.post("on_disk", {"on_disk": "ask"})["on_disk"], "ask")
         # its panels told (ui.on_message), each holding its files so -- as its panel does on the message
-        panel.call("docs.hold", {"path": self.plot, "root": self.repo, "how": "ask"})
+        self.post("edit/hold", {"path": self.plot, "root": self.repo, "how": "ask"}, panel=panel)
         self.assertTrue(self.state()["asking"])
         with open(self.plot, "a") as fh:            # a shell's write, around the tools -- Live, the mode
             fh.write("# appended\n")
@@ -479,7 +491,7 @@ class EditToolsTest(ServedBase):
         self.post("edit/settle", {"path": self.plot, "root": self.repo, "conflict": c["id"], "take": "mine"})
         self.assertNotIn("# appended", self.disk())                      # put back
         self.post("on_disk", {"on_disk": "never"})
-        panel.call("docs.hold", {"path": self.plot, "root": self.repo, "how": "never"})
+        self.post("edit/hold", {"path": self.plot, "root": self.repo, "how": "never"}, panel=panel)
         self.assertEqual(self.state()["hold"], "never")
         self.assertEqual([e["payload"]["on_disk"] for e in self.d.events("latex", self.inst, ["latex.on_disk"])],
                          ["ask", "never"])                               # kept: its events

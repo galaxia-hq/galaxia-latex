@@ -66,8 +66,7 @@ PREVIEW_TOOLS = ("preview_show", "preview_set", "preview_run", "preview_stop", "
 def setup(galaxia: Any) -> "Latex":
     """The LaTeX editor's handlers, registered on `galaxia`: FileEdit's (its files edited live), its preview's tools,
     its own routes, `takes_over` -> its Latex, which the program closes as it ends."""
-    FileEdit(galaxia, called="LaTeX editor")
-    latex = Latex(galaxia)
+    latex = Latex(galaxia, FileEdit(galaxia, called="LaTeX editor"))
     galaxia.takes_over(takes_over)
     for t in PREVIEW_TOOLS:
         galaxia.tools.handle(t, functools.partial(latex.tool, t))
@@ -201,8 +200,9 @@ class Latex:
     """What the LaTeX editor keeps beside FileEdit's (module doc): each project's preview, as its events say, and its
     runs (runs.Runs); the servers none shows, stopped; the user's Overleaf sign-in and its projects' histories."""
 
-    def __init__(self, galaxia: Any):
+    def __init__(self, galaxia: Any, files: FileEdit):
         self.galaxia = galaxia
+        self.files = files                                       # its files edited live (FileEdit: its live documents)
         self.lock = threading.Lock()
         self.runs = R.Runs(self._told)
         self.rows: Dict[Tuple[str, str], Optional[dict]] = {}   # (gatherer, repository) -> its preview (None: none)
@@ -213,10 +213,12 @@ class Latex:
         self.history = O.History(self.overleaf)
 
     def close(self) -> None:
-        """Its runs ended, its watch and an Overleaf sign-in under way stopped: as the program ends."""
+        """Its runs ended, its watch and an Overleaf sign-in under way stopped, its live documents closed: as the
+        program ends."""
         self.closed.set()
         self.runs.close()
         self.overleaf.cancel()
+        self.files.close()
 
     def mine(self, gatherer: str) -> List[Instance]:
         """The gatherer's LaTeX editors open."""
@@ -452,7 +454,7 @@ class Latex:
             if os.path.commonpath([real, os.path.realpath(project["root"])]) != os.path.realpath(project["root"]):
                 return {"lines": [], "people": [], "project": project}
             try:
-                text = here.docs.view(path, root)
+                text = self.files.docs(here).view(path, root)   # its live documents' (FileEdit's)
             except GalaxiaError:                             # not open live: as on disk
                 with open(real, encoding="utf-8", errors="replace") as fh:
                     text = fh.read()
