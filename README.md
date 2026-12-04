@@ -27,14 +27,14 @@ pnpm through corepack):
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install "galaxia[platform] @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e "../Galaxia[platform]"
+pip install "galaxia @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia
 pip install -e .                                # galaxia-fileedit with it, at the tag pyproject.toml pins
 corepack pnpm install --frozen-lockfile
 corepack pnpm exec playwright install chromium firefox webkit
 ```
 
 Galaxia installed with `-e` from a checkout builds its platform's page when the platform first starts; build it once
-before the browser tests: `python -m application_layer.server.page_build`. Its file editing is
+before the browser tests: `node build.mjs` in the Galaxia checkout. Its file editing is
 [galaxia-fileedit](https://github.com/szeighami/galaxia-fileedit)'s, a library at a tag (pyproject.toml), fetched from
 its private repository with your git access to GitHub; to change the two together, install a clone of it over the tag:
 `pip install -e ../galaxia-fileedit`. To try the app in a platform of your own, add the folder holding this one to
@@ -42,12 +42,12 @@ its private repository with your git access to GitHub; to change the two togethe
 
 ## Test
 
-With the venv active (Galaxia's `application_layer/testing/README.md` says how each works):
+With the venv active (Galaxia's `galaxia/testing/README.md` says how each works):
 
 ```sh
 python -m unittest discover -s tests                                           # its Python tests
 python -m galaxia_app.conformance --app . -- python -m galaxia_latex.backend   # its backend against the protocol
-python -m application_layer.testing.lint_panels --served \
+python -m galaxia.testing.lint_panels --served \
   "/api/fileedit/=$(python -c 'import galaxia_fileedit; print(galaxia_fileedit.PANEL)')"   # its panel, linted
 corepack pnpm e2e                                                              # its browser tests: Chromium, Firefox, WebKit
 ```

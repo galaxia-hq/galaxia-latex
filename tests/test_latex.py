@@ -6,7 +6,7 @@ repository, shared by the gatherer's LaTeX editors), set by the user (its panel)
 `galaxia apps call latex_preview_<...>`), an agent's command run only once the user lets it; its runs told to its
 panels, its files served on its own origin. Its backend alone against the fake Galaxia (AppTest); through a platform
 with it installed (ServedTest, EditToolsTest): its panel and what it serves, its agent's tools as the gateway calls
-them, a file open in its panel (its own connection: application_layer.testing's Panel) and changed as its mode says."""
+them, a file open in its panel (its own connection: galaxia.testing's Panel) and changed as its mode says."""
 import json
 import os
 import shutil
@@ -19,7 +19,7 @@ from unittest import mock
 
 from latexhome import APP, CHAPTER, LOG, faked, free_port, git, project
 
-from application_layer.testing import Platform, HomeBase, Panel
+from galaxia.testing import Platform, HomeBase, Panel
 from galaxia_app.links import FILE_FORM
 from galaxia_app.manifest import load
 

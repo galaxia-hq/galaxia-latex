@@ -6,7 +6,7 @@ import os
 import socket
 import subprocess
 
-import application_layer.testing  # noqa: F401 - Galaxia's (and its galaxia_app) first
+import galaxia.testing  # noqa: F401 - Galaxia's (and its galaxia_app) first
 from galaxia_app.testing import FakeGalaxia
 
 from galaxia_latex.backend import setup
