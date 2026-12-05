@@ -46,11 +46,11 @@ jobs:
         run: |
           set=true
           if [ -z "$KEY" ]; then
-            echo "::notice title=Tests not run: no GALAXIA_DEPLOY_KEY::This repository has no secret GALAXIA_DEPLOY_KEY, so Galaxia (szeighami/Galaxia, private) can't be checked out and the tests did not run. Add a read-only deploy key to szeighami/Galaxia (Settings > Deploy keys) and its private key here as the Actions secret GALAXIA_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
+            echo "::notice title=Tests not run: no GALAXIA_DEPLOY_KEY::This repository has no secret GALAXIA_DEPLOY_KEY, so Galaxia (galaxia-hq/Galaxia, private) can't be checked out and the tests did not run. Add a read-only deploy key to galaxia-hq/Galaxia (Settings > Deploy keys) and its private key here as the Actions secret GALAXIA_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
             set=false
           fi
           if [ -z "$FILEEDIT_KEY" ]; then
-            echo "::notice title=Tests not run: no GALAXIA_FILEEDIT_DEPLOY_KEY::This repository has no secret GALAXIA_FILEEDIT_DEPLOY_KEY, so galaxia-fileedit (szeighami/galaxia-fileedit, private), the library this app is built on, can't be installed and the tests did not run. Add a read-only deploy key to szeighami/galaxia-fileedit (Settings > Deploy keys) and its private key here as the Actions secret GALAXIA_FILEEDIT_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
+            echo "::notice title=Tests not run: no GALAXIA_FILEEDIT_DEPLOY_KEY::This repository has no secret GALAXIA_FILEEDIT_DEPLOY_KEY, so galaxia-fileedit (galaxia-hq/galaxia-fileedit, private), the library this app is built on, can't be installed and the tests did not run. Add a read-only deploy key to galaxia-hq/galaxia-fileedit (Settings > Deploy keys) and its private key here as the Actions secret GALAXIA_FILEEDIT_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
             set=false
           fi
           echo "set=$set" >> "$GITHUB_OUTPUT"
@@ -69,7 +69,7 @@ jobs:
       - name: Galaxia
         uses: actions/checkout@v4
         with:
-          repository: szeighami/Galaxia
+          repository: galaxia-hq/Galaxia
           ref: ${{ inputs.galaxia_ref }}
           ssh-key: ${{ secrets.GALAXIA_DEPLOY_KEY }}
           path: galaxia
@@ -91,7 +91,7 @@ jobs:
         run: |
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/galaxia_fileedit_key" && chmod 600 "$RUNNER_TEMP/galaxia_fileedit_key"
           ssh-keyscan github.com > "$RUNNER_TEMP/known_hosts" 2>/dev/null
-          git config --global url."ssh://git@github.com/szeighami/galaxia-fileedit".insteadOf "https://github.com/szeighami/galaxia-fileedit"
+          git config --global url."ssh://git@github.com/galaxia-hq/galaxia-fileedit".insteadOf "https://github.com/galaxia-hq/galaxia-fileedit"
       - name: This app, installed (its dependencies with it, galaxia-fileedit at its tag)
         env:
           GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/galaxia_fileedit_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/known_hosts"

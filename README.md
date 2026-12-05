@@ -5,7 +5,7 @@ the actors at once, and beside them its build -- latexmk on its main .tex unless
 -- with the PDF it makes, SyncTeX from a line to its place in the PDF and back, and the build's errors and warnings on
 their lines. One per folder, with an agent of its own.
 
-An app of [Galaxia](https://github.com/szeighami/Galaxia) (`app.toml`: what it is, its tools, what it may do). Its
+An app of [Galaxia](https://github.com/galaxia-hq/Galaxia) (`app.toml`: what it is, its tools, what it may do). Its
 backend is the Python package `galaxia_latex` (`python -m galaxia_latex.backend`), its panel `panel/`.
 
 Its builds run latexmk and synctex where they are installed; signing in to Overleaf, a Chrome.
@@ -15,7 +15,7 @@ Its builds run latexmk and synctex where they are installed; signing in to Overl
 From Galaxia's Apps page, or:
 
 ```sh
-galaxia apps install https://github.com/szeighami/galaxia-latex
+galaxia apps install https://github.com/galaxia-hq/galaxia-latex
 ```
 
 Galaxia shows what the app may do and asks before it installs it.
@@ -27,7 +27,7 @@ pnpm through corepack):
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install "galaxia @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia
+pip install "galaxia @ git+https://github.com/galaxia-hq/Galaxia"   # or: pip install -e ../Galaxia
 pip install -e .                                # galaxia-fileedit with it, at the tag pyproject.toml pins
 corepack pnpm install --frozen-lockfile
 corepack pnpm exec playwright install chromium firefox webkit
@@ -35,7 +35,7 @@ corepack pnpm exec playwright install chromium firefox webkit
 
 Galaxia installed with `-e` from a checkout builds its platform's page when the platform first starts; build it once
 before the browser tests: `node build.mjs` in the Galaxia checkout. Its file editing is
-[galaxia-fileedit](https://github.com/szeighami/galaxia-fileedit)'s, a library at a tag (pyproject.toml), fetched from
+[galaxia-fileedit](https://github.com/galaxia-hq/galaxia-fileedit)'s, a library at a tag (pyproject.toml), fetched from
 its private repository with your git access to GitHub; to change the two together, install a clone of it over the tag:
 `pip install -e ../galaxia-fileedit`. To try the app in a platform of your own, add the folder holding this one to
 `GALAXIA_APPS_PATH` and restart the platform.
@@ -60,14 +60,14 @@ corepack pnpm e2e                                                              #
 Galaxia branch if given). Galaxia's repository is private, so CI checks it out with a deploy key:
 
 1. `ssh-keygen -t ed25519 -N "" -C galaxia-latex-ci -f galaxia_deploy_key`
-2. In szeighami/Galaxia, Settings > Deploy keys: add `galaxia_deploy_key.pub`, read-only.
+2. In galaxia-hq/Galaxia, Settings > Deploy keys: add `galaxia_deploy_key.pub`, read-only.
 3. Here, Settings > Secrets and variables > Actions: a secret `GALAXIA_DEPLOY_KEY` holding `galaxia_deploy_key` (the
    private key). Then delete both files.
 
 galaxia-fileedit's repository is private too, so pip fetches it with a deploy key of its own (git's `url.insteadOf`
 turns its URL into SSH for the run):
 
-4. The same three steps for szeighami/galaxia-fileedit: a key (`-C galaxia-latex-ci-fileedit -f
+4. The same three steps for galaxia-hq/galaxia-fileedit: a key (`-C galaxia-latex-ci-fileedit -f
    galaxia_fileedit_deploy_key`), its `.pub` a read-only deploy key there, its private key here as the secret
    `GALAXIA_FILEEDIT_DEPLOY_KEY`.
 

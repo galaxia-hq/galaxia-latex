@@ -1,7 +1,7 @@
 # The LaTeX editor as a Python package: its backend galaxia_latex.backend, which its manifest's command names (`python -m
 # galaxia_latex.backend`), and its modules galaxia_latex.*, which its tests import. galaxia_app is not a dependency here:
 # Galaxia gives an app its own copy. The editor it is made of is: galaxia-fileedit, a library of its own
-# (github.com/szeighami/galaxia-fileedit, private), at a tag -- installed with the app, into its own environment, with
+# (github.com/galaxia-hq/galaxia-fileedit, private), at a tag -- installed with the app, into its own environment, with
 # the access to GitHub the app was fetched with. Its builds run latexmk and synctex where they are installed; signing in
 # to Overleaf, a Chrome.
 [build-system]
@@ -13,7 +13,7 @@ name = "galaxia-latex"
 version = "1"
 description = "edit a paper's LaTeX live with your actors, build it and see the PDF"
 requires-python = ">=3.11"
-dependencies = ["galaxia-fileedit @ git+https://github.com/szeighami/galaxia-fileedit@v0.2.1"]
+dependencies = ["galaxia-fileedit @ git+https://github.com/galaxia-hq/galaxia-fileedit@v0.2.1"]
 
 [tool.setuptools]
 packages = ["galaxia_latex"]
